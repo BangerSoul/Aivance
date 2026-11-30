@@ -25,6 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FAILURES = []
+BLOCKED = []
+TRUSTED_NETWORK = "--trusted-network" in sys.argv
 
 
 def check(name, ok, detail=""):
@@ -64,6 +66,10 @@ def fetch_live_pins(hosts):
                         in_cert = False
             pins = {}
             subjects = {}
+            if not pems:
+                out[h] = {"unreachable": "no certificate chain returned (host unreachable or egress filtered)"}
+                subs[h] = {}
+                continue
             for i, pem in enumerate(pems):
                 der = ssl.PEM_cert_to_DER_cert(pem)
                 cert = x509.load_der_x509_certificate(der)
@@ -112,6 +118,16 @@ def main():
             live_pins = live.get(host, {})
             if "error" in live_pins:
                 check(f"Live fetch {host}", False, live_pins["error"])
+                continue
+            if "unreachable" in live_pins:
+                # No chain at all: this network cannot see the host, so pin
+                # coverage is unproven rather than wrong. A trusted-network run
+                # (--trusted-network) turns it back into a failure.
+                if TRUSTED_NETWORK:
+                    check(f"Live fetch {host}", False, live_pins["unreachable"])
+                else:
+                    print(f"[BLOCKED] Pins match live chain {host} — {live_pins['unreachable']}")
+                    BLOCKED.append(host)
                 continue
             leaf = live_pins.get(0)
             # any registered pin (leaf + CA) must appear somewhere in the live chain
@@ -201,6 +217,12 @@ def main():
         for f in FAILURES:
             print(f"  - {f}")
         sys.exit(1)
+    if BLOCKED:
+        print(f"RESULT: {len(BLOCKED)} HOST(S) NOT REACHABLE FROM THIS NETWORK — PIN COVERAGE UNPROVEN")
+        for h in BLOCKED:
+            print(f"  - {h}")
+        print("Re-run from a trusted network, or with --trusted-network to count these as failures.")
+        sys.exit(2)
     print("RESULT: ALL SECURITY CHECKS PASS")
 
 

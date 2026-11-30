@@ -241,7 +241,8 @@ fun CommunicationHistoryEntity.toDomain(): CommunicationHistory {
         content = content,
         sentDate = sentDate,
         status = status,
-        notes = notes
+        notes = notes,
+        nextFollowUpDate = nextFollowUpDate
     )
 }
 
@@ -254,7 +255,7 @@ fun CommunicationHistory.toEntity(): CommunicationHistoryEntity {
         sentDate = sentDate,
         status = status,
         notes = notes,
-        nextFollowUpDate = null
+        nextFollowUpDate = nextFollowUpDate
     )
 }
 

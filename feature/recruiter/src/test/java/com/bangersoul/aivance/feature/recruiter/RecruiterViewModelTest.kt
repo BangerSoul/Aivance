@@ -1,17 +1,25 @@
 package com.bangersoul.aivance.feature.recruiter
 
 import androidx.lifecycle.SavedStateHandle
+import com.bangersoul.aivance.core.common.model.CommunicationHistory
 import com.bangersoul.aivance.core.common.model.JobListing
 import com.bangersoul.aivance.core.common.model.OutreachDraft
 import com.bangersoul.aivance.core.common.model.Recruiter
+import com.bangersoul.aivance.core.common.model.RecruiterContact
 import com.bangersoul.aivance.core.common.model.Resume
 import com.bangersoul.aivance.core.common.model.ResumeVersion
+import com.bangersoul.aivance.core.common.result.DomainError
 import com.bangersoul.aivance.core.common.result.Result
 import com.bangersoul.aivance.core.domain.repository.ResumeRepository
+import com.bangersoul.aivance.core.domain.repository.crm.OutreachRepository
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventUseCase
 import com.bangersoul.aivance.core.domain.usecase.crm.FindRecruitersUseCase
 import com.bangersoul.aivance.core.domain.usecase.crm.GenerateOutreachDraftUseCase
 import com.bangersoul.aivance.core.domain.usecase.crm.OutreachRequest
+import com.bangersoul.aivance.core.domain.usecase.crm.RecordOutreachReplyRequest
+import com.bangersoul.aivance.core.domain.usecase.crm.RecordOutreachReplyUseCase
+import com.bangersoul.aivance.core.domain.usecase.crm.RecordOutreachRequest
+import com.bangersoul.aivance.core.domain.usecase.crm.RecordOutreachSentUseCase
 import com.bangersoul.aivance.core.domain.usecase.job.GetJobDetailsUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -39,6 +47,9 @@ class RecruiterViewModelTest {
     private val mockFindRecruiters: FindRecruitersUseCase = mockk()
     private val mockGetJobDetails: GetJobDetailsUseCase = mockk()
     private val mockGenerateOutreach: GenerateOutreachDraftUseCase = mockk()
+    private val mockRecordOutreach: RecordOutreachSentUseCase = mockk()
+    private val mockRecordReply: RecordOutreachReplyUseCase = mockk()
+    private val mockOutreachRepository: OutreachRepository = mockk()
     private val mockResumeRepository: ResumeRepository = mockk()
     private val mockTrackEvent: TrackEventUseCase = mockk()
 
@@ -69,6 +80,10 @@ class RecruiterViewModelTest {
         coEvery { mockTrackEvent.invoke(any()) } returns Result.Success(Unit)
         // Default: user has a real resume with a primary version.
         every { mockResumeRepository.getResumes() } returns flowOf(Result.Success(listOf(resume)))
+        // Default: nothing recorded for a recruiter yet.
+        coEvery { mockOutreachRepository.getPendingOutreach(any()) } returns Result.Success(emptyList())
+        every { mockOutreachRepository.getHistoryForRecruiter(any()) } returns
+            flowOf(Result.Success(emptyList()))
     }
 
     @After
@@ -81,6 +96,9 @@ class RecruiterViewModelTest {
         mockFindRecruiters,
         mockGetJobDetails,
         mockGenerateOutreach,
+        mockRecordOutreach,
+        mockRecordReply,
+        mockOutreachRepository,
         mockResumeRepository,
         mockTrackEvent
     )
@@ -243,5 +261,267 @@ class RecruiterViewModelTest {
         assertEquals(false, state.isGenerating)
         assertNull(state.draft)
         assertEquals("AI provider down", state.outreachError)
+    }
+
+    @Test
+    fun `confirming a sent message records it and exposes the follow-up date`() = runTest(testDispatcher) {
+        val recruiterWithContact = recruiter.copy(
+            contacts = listOf(
+                RecruiterContact(id = "c-1", recruiterId = "rec-1", email = "jane@acme.com", isVerified = true)
+            )
+        )
+        val recorded = CommunicationHistory(
+            id = 3L,
+            recruiterId = "rec-1",
+            messageType = "COLD_EMAIL",
+            content = "Hi Jane",
+            sentDate = 1_700_000_000_000L,
+            status = "SENT",
+            notes = null,
+            nextFollowUpDate = 1_700_432_000_000L
+        )
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(recruiterWithContact))
+        coEvery { mockGenerateOutreach.invoke(any()) } returns Result.Success(
+            OutreachDraft(recruiterId = "rec-1", jobId = "job-1", type = "COLD_EMAIL", content = "Hi Jane")
+        )
+        coEvery { mockRecordOutreach.invoke(any()) } returns Result.Success(recorded)
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(recruiterWithContact))
+        viewModel.onEvent(RecruiterUiEvent.GenerateOutreach("COLD_EMAIL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.MarkOutreachSent(approved = true))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertEquals(recorded, state.lastOutreach)
+        assertEquals(false, state.isRecording)
+        assertNull(state.outreachError)
+        coVerify {
+            mockRecordOutreach.invoke(
+                RecordOutreachRequest(
+                    recruiterId = "rec-1",
+                    contactEmail = "jane@acme.com",
+                    type = "COLD_EMAIL",
+                    content = "Hi Jane",
+                    approved = true
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `a refused send surfaces the reason and records nothing`() = runTest(testDispatcher) {
+        val recruiterWithContact = recruiter.copy(
+            contacts = listOf(RecruiterContact(id = "c-1", recruiterId = "rec-1", email = "jane@acme.com"))
+        )
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(recruiterWithContact))
+        coEvery { mockGenerateOutreach.invoke(any()) } returns Result.Success(
+            OutreachDraft(recruiterId = "rec-1", jobId = "job-1", type = "COLD_EMAIL", content = "Hi Jane")
+        )
+        coEvery { mockRecordOutreach.invoke(any()) } returns Result.Failure(DomainError("Outreach limit reached"))
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(recruiterWithContact))
+        viewModel.onEvent(RecruiterUiEvent.GenerateOutreach("COLD_EMAIL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.MarkOutreachSent(approved = true))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertEquals("Outreach limit reached", state.outreachError)
+        assertNull(state.lastOutreach)
+        assertEquals(false, state.isRecording)
+    }
+
+    @Test
+    fun `a recruiter without a contact address is reported instead of recorded`() = runTest(testDispatcher) {
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(recruiter))
+        coEvery { mockGenerateOutreach.invoke(any()) } returns Result.Success(
+            OutreachDraft(recruiterId = "rec-1", jobId = "job-1", type = "COLD_EMAIL", content = "Hi Jane")
+        )
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(recruiter))
+        viewModel.onEvent(RecruiterUiEvent.GenerateOutreach("COLD_EMAIL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.MarkOutreachSent(approved = true))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertNotNull(state.outreachError)
+        assertNull(state.lastOutreach)
+        coVerify(exactly = 0) { mockRecordOutreach.invoke(any()) }
+    }
+
+    private fun sentOutreachRecruiter(): Recruiter = recruiter.copy(
+        contacts = listOf(RecruiterContact(id = "c-1", recruiterId = "rec-1", email = "jane@acme.com"))
+    )
+
+    private fun viewModelAwaitingReply(recorded: CommunicationHistory): RecruiterViewModel {
+        val recruiterWithContact = sentOutreachRecruiter()
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(recruiterWithContact))
+        coEvery { mockGenerateOutreach.invoke(any()) } returns Result.Success(
+            OutreachDraft(recruiterId = "rec-1", jobId = "job-1", type = "COLD_EMAIL", content = "Hi Jane")
+        )
+        coEvery { mockRecordOutreach.invoke(any()) } returns Result.Success(recorded)
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(recruiterWithContact))
+        viewModel.onEvent(RecruiterUiEvent.GenerateOutreach("COLD_EMAIL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.MarkOutreachSent(approved = true))
+        testDispatcher.scheduler.advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun `logging a reply stores it and closes the booked follow-up`() = runTest(testDispatcher) {
+        val sent = CommunicationHistory(
+            id = 11L,
+            recruiterId = "rec-1",
+            messageType = "COLD_EMAIL",
+            content = "Hi Jane",
+            sentDate = 1_000L,
+            status = "SENT",
+            nextFollowUpDate = 2_000L
+        )
+        val reply = CommunicationHistory(
+            id = 12L,
+            recruiterId = "rec-1",
+            messageType = RecordOutreachReplyUseCase.MESSAGE_TYPE_REPLY,
+            content = "Thanks, send your CV",
+            sentDate = 3_000L,
+            status = RecordOutreachReplyUseCase.STATUS_RESPONDED
+        )
+        coEvery { mockRecordReply.invoke(any()) } returns Result.Success(reply)
+
+        val viewModel = viewModelAwaitingReply(sent)
+        viewModel.onEvent(RecruiterUiEvent.LogOutreachReply("Thanks, send your CV"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertEquals(reply, state.lastReply)
+        assertEquals(RecordOutreachReplyUseCase.STATUS_RESPONDED, state.lastOutreach?.status)
+        assertNull(state.lastOutreach?.nextFollowUpDate)
+        assertEquals(false, state.isRecordingReply)
+        assertNull(state.outreachError)
+        coVerify {
+            mockRecordReply.invoke(
+                RecordOutreachReplyRequest(recruiterId = "rec-1", content = "Thanks, send your CV")
+            )
+        }
+    }
+
+    @Test
+    fun `a reply that is refused surfaces the reason and keeps the follow-up`() = runTest(testDispatcher) {
+        val sent = CommunicationHistory(
+            id = 11L,
+            recruiterId = "rec-1",
+            messageType = "COLD_EMAIL",
+            content = "Hi Jane",
+            sentDate = 1_000L,
+            status = "SENT",
+            nextFollowUpDate = 2_000L
+        )
+        coEvery { mockRecordReply.invoke(any()) } returns Result.Failure(
+            DomainError("There is no sent outreach waiting for a reply from this recruiter.")
+        )
+
+        val viewModel = viewModelAwaitingReply(sent)
+        viewModel.onEvent(RecruiterUiEvent.LogOutreachReply(""))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertNull(state.lastReply)
+        assertEquals(2_000L, state.lastOutreach?.nextFollowUpDate)
+        assertEquals(false, state.isRecordingReply)
+    }
+
+    @Test
+    fun `a message sent in an earlier session can still be marked replied`() = runTest(testDispatcher) {
+        val recruiterWithContact = sentOutreachRecruiter()
+        val sent = CommunicationHistory(
+            id = 21L,
+            recruiterId = "rec-1",
+            messageType = "COLD_EMAIL",
+            content = "Hi Jane",
+            sentDate = 1_000L,
+            status = "SENT",
+            nextFollowUpDate = 2_000L
+        )
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(recruiterWithContact))
+        coEvery { mockOutreachRepository.getPendingOutreach("rec-1") } returns Result.Success(listOf(sent))
+        every { mockOutreachRepository.getHistoryForRecruiter("rec-1") } returns
+            flowOf(Result.Success(listOf(sent)))
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(recruiterWithContact))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertEquals(sent, state.lastOutreach)
+        assertNull(state.lastReply)
+    }
+
+    @Test
+    fun `a reply recorded earlier is restored with its follow-up closed`() = runTest(testDispatcher) {
+        val recruiterWithContact = sentOutreachRecruiter()
+        val reply = CommunicationHistory(
+            id = 22L,
+            recruiterId = "rec-1",
+            messageType = RecordOutreachReplyUseCase.MESSAGE_TYPE_REPLY,
+            content = "Thanks, send your CV",
+            sentDate = 3_000L,
+            status = RecordOutreachReplyUseCase.STATUS_RESPONDED
+        )
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(recruiterWithContact))
+        coEvery { mockOutreachRepository.getPendingOutreach("rec-1") } returns Result.Success(emptyList())
+        every { mockOutreachRepository.getHistoryForRecruiter("rec-1") } returns
+            flowOf(Result.Success(listOf(reply)))
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(recruiterWithContact))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertEquals(reply, state.lastReply)
+        assertNull(state.lastOutreach)
+    }
+
+    @Test
+    fun `restoring recorded outreach asks only for the selected recruiter`() = runTest(testDispatcher) {
+        coEvery { mockGetJobDetails.invoke("job-1") } returns Result.Success(job)
+        coEvery { mockFindRecruiters.invoke(any()) } returns Result.Success(listOf(sentOutreachRecruiter()))
+
+        val viewModel = createViewModel()
+        viewModel.load("job-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(sentOutreachRecruiter()))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) { mockOutreachRepository.getPendingOutreach("rec-1") }
+        coVerify(exactly = 1) { mockOutreachRepository.getHistoryForRecruiter("rec-1") }
+        val state = viewModel.uiState.value as RecruiterUiState.Success
+        assertNull(state.lastOutreach)
+        assertNull(state.lastReply)
     }
 }

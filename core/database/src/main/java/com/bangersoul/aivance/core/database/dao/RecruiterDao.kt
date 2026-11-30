@@ -47,4 +47,13 @@ interface RecruiterDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistory(history: CommunicationHistoryEntity): Long
+
+    @Query("SELECT COUNT(*) FROM communication_history WHERE sentDate >= :since AND status = 'SENT'")
+    suspend fun countSentSince(since: Long): Int
+
+    @Query("SELECT * FROM communication_history WHERE recruiterId = :recruiterId AND status = 'SENT' ORDER BY sentDate DESC")
+    suspend fun getPendingOutreachForRecruiter(recruiterId: String): List<CommunicationHistoryEntity>
+
+    @Query("UPDATE communication_history SET status = 'RESPONDED', nextFollowUpDate = NULL WHERE recruiterId = :recruiterId AND status = 'SENT'")
+    suspend fun markOutreachResponded(recruiterId: String): Int
 }

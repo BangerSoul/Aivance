@@ -14,6 +14,8 @@ import com.bangersoul.aivance.core.domain.repository.crm.CompanyIntelligenceRepo
 import com.bangersoul.aivance.core.domain.repository.crm.RecruiterIntelligenceRepository
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventRequest
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventUseCase
+import com.bangersoul.aivance.core.domain.usecase.application.ApplicationDocuments
+import com.bangersoul.aivance.core.domain.usecase.application.PrepareApplicationDocumentsUseCase
 import com.bangersoul.aivance.core.domain.usecase.job.GetJobDetailsUseCase
 import com.bangersoul.aivance.core.domain.usecase.job.ToggleJobBookmarkUseCase
 import io.mockk.coEvery
@@ -23,6 +25,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -45,6 +48,7 @@ class JobDetailsViewModelTest {
     private val mockRecruiterIntelligence: RecruiterIntelligenceRepository = mockk()
     private val mockCareerStateEngine: CareerStateEngine = mockk()
     private val mockTrackEvent: TrackEventUseCase = mockk()
+    private val mockPrepareDocuments: PrepareApplicationDocumentsUseCase = mockk()
 
     private val sampleJob = JobListing(
         id = "job_1",
@@ -65,13 +69,16 @@ class JobDetailsViewModelTest {
         companyIntelligenceRepository = mockCompanyIntelligence,
         recruiterIntelligenceRepository = mockRecruiterIntelligence,
         careerStateEngine = mockCareerStateEngine,
-        trackEventUseCase = mockTrackEvent
+        trackEventUseCase = mockTrackEvent,
+        prepareApplicationDocuments = mockPrepareDocuments
     )
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         coEvery { mockTrackEvent(any()) } returns Result.Success(Unit)
+        // By default no documents are on file, so apply/track saves without links.
+        coEvery { mockPrepareDocuments.existing(any()) } returns ApplicationDocuments()
         coEvery { mockGetJobDetails.invoke("job_1") } returns Result.Success(sampleJob)
         coEvery { mockGetJobDetails.invoke("") } returns Result.Failure(DomainError("Job ID not provided"))
         // The detail load enriches the listing with company + recruiter data;
@@ -309,18 +316,17 @@ class JobDetailsViewModelTest {
     }
 
     @Test
-    fun `arbeitnow relative url gets the scheme prefix`() {
-        // Arbeitnow listings often ship a relative path — normalization must
-        // turn it into an absolute https URL so ACTION_VIEW has something to open.
+    fun `arbeitnow relative url without a host cannot open`() {
+        // Arbeitnow listings sometimes ship a bare relative path. Guessing a
+        // scheme for it produced "https://job/…" — a host that does not exist —
+        // so the link now resolves to nothing instead of a dead page, and a
+        // relative path can never smuggle in a non-public host.
         val resolved = JobDetailsViewModel.resolveApplyUrl(
             url = "/job/7f7/android-engineer-berlin",
             sourceUrl = null,
             descriptionHtml = null
         )
-        assertEquals("https://arbeitnow.com/job/7f7/android-engineer-berlin".let {
-            // resolveApplyUrl has no provider awareness; it just adds the scheme.
-            "https://job/7f7/android-engineer-berlin"
-        }, resolved)
+        assertEquals(null, resolved)
     }
 
     @Test
@@ -353,6 +359,54 @@ class JobDetailsViewModelTest {
             descriptionHtml = html
         )
         assertEquals("https://jobs.lever.co/acme/abc", resolved)
+    }
+
+    // ── Apply-link trust boundary: third-party job data cannot pick a scheme ──
+
+    @Test
+    fun `resolveApplyUrl refuses script and app schemes from job data`() {
+        for (hostile in listOf(
+            "javascript:alert(document.cookie)",
+            "data:text/html,<script>alert(1)</script>",
+            "file:///data/data/com.bangersoul.aivance/databases/aivance.db",
+            "content://com.android.providers.contacts/contacts",
+            "intent://scan/#Intent;scheme=zxing;end"
+        )) {
+            assertEquals(hostile, null, JobDetailsViewModel.resolveApplyUrl(hostile, null, null))
+        }
+    }
+
+    @Test
+    fun `resolveApplyUrl refuses credential and private-host urls`() {
+        for (hostile in listOf(
+            "https://linkedin.com@evil.example/apply",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://127.0.0.1:8080/apply",
+            "http://192.168.1.10/apply"
+        )) {
+            assertEquals(hostile, null, JobDetailsViewModel.resolveApplyUrl(hostile, null, null))
+        }
+    }
+
+    @Test
+    fun `normalizeUrl refuses executable schemes but keeps contact links`() {
+        assertEquals(null, JobDetailsViewModel.normalizeUrl("javascript:alert(1)"))
+        assertEquals(null, JobDetailsViewModel.normalizeUrl("FILE:///sdcard/x.html"))
+        assertEquals("tel:+15551234567", JobDetailsViewModel.normalizeUrl("tel:+15551234567"))
+    }
+
+    @Test
+    fun `resolveExternalUrl keeps contact links but not executable schemes`() {
+        assertEquals(
+            "mailto:hr@acme.com",
+            JobDetailsViewModel.resolveExternalUrl("mailto:hr@acme.com", null, null)
+        )
+        assertEquals(
+            "tel:+15551234567",
+            JobDetailsViewModel.resolveExternalUrl("tel:+15551234567", null, null)
+        )
+        assertEquals(null, JobDetailsViewModel.resolveExternalUrl("javascript:alert(1)", null, null))
+        assertEquals(null, JobDetailsViewModel.resolveExternalUrl("intent://x/#Intent;end", null, null))
     }
 
     // ── Linked navigation: Cover Letter + ATS carry real payloads ──
@@ -403,9 +457,78 @@ class JobDetailsViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         coVerify { mockApplicationWorkflowRepository.saveApplication(match { it.jobId == 7L && it.currentStageId == "SAVED" }) }
+        // A saved job must not look applied: the pipeline and the funnel both
+        // read dateApplied, so pre-dating a save corrupts conversion numbers.
+        coVerify {
+            mockApplicationWorkflowRepository.saveApplication(
+                match { it.currentStageId == "SAVED" && it.dateApplied == null }
+            )
+        }
         viewModel.effects.test {
             val effect = awaitItem()
             assertTrue(effect is JobDetailsUiEffect.NavigateToPipeline)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `applyAndTrack links the documents on file to the saved application`() = runTest {
+        coEvery { mockJobRepository.cacheJob(any()) } returns Result.Success(7L)
+        coEvery { mockPrepareDocuments.existing(7L) } returns ApplicationDocuments(
+            resumeVersionId = 12L,
+            coverLetterVersionId = 34L,
+            atsReportId = 56L
+        )
+        coEvery { mockApplicationWorkflowRepository.saveApplication(any()) } returns Result.Success(7L)
+
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(JobDetailsUiEvent.ApplyAndTrack)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify {
+            mockApplicationWorkflowRepository.saveApplication(
+                match {
+                    it.jobId == 7L &&
+                        it.resumeVersionId == 12L &&
+                        it.coverLetterVersionId == 34L &&
+                        it.atsReportId == 56L
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `tailorDocuments stores the tailored packet on the pipeline entry`() = runTest {
+        coEvery { mockJobRepository.cacheJob(any()) } returns Result.Success(7L)
+        coEvery { mockPrepareDocuments.tailor(7L, "Great role") } returns Result.Success(
+            ApplicationDocuments(resumeVersionId = 99L, coverLetterVersionId = 50L, atsReportId = 77L)
+        )
+        coEvery { mockApplicationWorkflowRepository.saveApplication(any()) } returns Result.Success(7L)
+        every { mockApplicationWorkflowRepository.getApplications() } returns flowOf(
+            Result.Success(emptyList())
+        )
+
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(JobDetailsUiEvent.TailorDocuments)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify {
+            mockApplicationWorkflowRepository.saveApplication(
+                match {
+                    it.jobId == 7L &&
+                        it.resumeVersionId == 99L &&
+                        it.coverLetterVersionId == 50L &&
+                        it.atsReportId == 77L
+                }
+            )
+        }
+        viewModel.effects.test {
+            assertTrue(awaitItem() is JobDetailsUiEffect.NavigateToPipeline)
+            assertTrue(awaitItem() is JobDetailsUiEffect.ShowSnackbar)
             cancelAndIgnoreRemainingEvents()
         }
     }

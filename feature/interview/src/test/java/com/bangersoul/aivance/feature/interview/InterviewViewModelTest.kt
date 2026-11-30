@@ -277,16 +277,92 @@ class InterviewViewModelTest {
     }
 
     @Test
-    fun `load history populates Idle state with past sessions`() = runTest(testDispatcher) {
-        every { mockRepository.getSessions() } returns flowOf(
-            Result.Success(listOf(sampleSession.copy(isCompleted = true)))
-        )
-
+    fun `submitted answer is scored, counted and persisted verbatim`() = runTest(testDispatcher) {
         viewModel = createViewModel()
+        viewModel.onEvent(InterviewUiEvent.StartSession("Android Dev", "Tech Corp", "BEHAVIORAL"))
         testDispatcher.scheduler.advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertTrue(state is InterviewUiState.Idle)
-        assertEquals(1, (state as InterviewUiState.Idle).history.size)
+        viewModel.onEvent(InterviewUiEvent.SubmitAnswer("  Um, uh, I rebuilt the pipeline.  "))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as InterviewUiState.Active
+        assertEquals(1, state.answeredCount)
+        val score = requireNotNull(state.answerScore)
+        assertEquals(2, score.fillerCount)
+        assertTrue(score.practiceScore in 0..100)
+        coVerify {
+            mockRepository.submitAnswer("session_1", match { it.text == "Um, uh, I rebuilt the pipeline." })
+        }
+    }
+
+    @Test
+    fun `blank answer is refused without persisting or scoring`() = runTest(testDispatcher) {
+        viewModel = createViewModel()
+        viewModel.onEvent(InterviewUiEvent.StartSession("Android Dev", "Tech Corp", "BEHAVIORAL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(InterviewUiEvent.SubmitAnswer("   "))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 0) { mockRepository.submitAnswer(any(), any()) }
+        val state = viewModel.uiState.value as InterviewUiState.Active
+        assertNull(state.answerScore)
+        assertEquals(0, state.answeredCount)
+    }
+
+    @Test
+    fun `moving to the next question clears the previous answer score`() = runTest(testDispatcher) {
+        viewModel = createViewModel()
+        viewModel.onEvent(InterviewUiEvent.StartSession("Android Dev", "Tech Corp", "BEHAVIORAL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(InterviewUiEvent.SubmitAnswer("Um, I shipped it."))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(InterviewUiEvent.NextQuestion)
+
+        val state = viewModel.uiState.value as InterviewUiState.Active
+        assertNull(state.answerScore)
+        assertEquals(1, state.currentQuestionIndex)
+    }
+
+    @Test
+    fun `completing a session reviews it with the measured practice report`() = runTest(testDispatcher) {
+        coEvery { mockRepository.completeSession(any()) } returns Result.Success(Unit)
+        viewModel = createViewModel()
+        viewModel.onEvent(InterviewUiEvent.StartSession("Android Dev", "Tech Corp", "BEHAVIORAL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val structured = """
+            Situation: checkout dropped orders during peak sales and support was overwhelmed.
+            Task: I was responsible for stabilising the payment path before the launch.
+            Action: I implemented an idempotent retry queue and added peak traffic load tests.
+            Result: Failed orders dropped by forty percent and support tickets halved.
+        """.trimIndent()
+        viewModel.onEvent(InterviewUiEvent.SubmitAnswer(structured))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(InterviewUiEvent.Complete)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as InterviewUiState.Review
+        val report = requireNotNull(state.practiceReport) { "answers were scored, so a report must exist" }
+        assertEquals(1, report.answersCount)
+        assertEquals(100, report.averageStarScore)
+        assertEquals(100, report.averageFluencyScore)
+        assertEquals(100, report.practiceScore)
+    }
+
+    @Test
+    fun `completing without answers reports nothing instead of inventing scores`() = runTest(testDispatcher) {
+        coEvery { mockRepository.completeSession(any()) } returns Result.Success(Unit)
+        viewModel = createViewModel()
+        viewModel.onEvent(InterviewUiEvent.StartSession("Android Dev", "Tech Corp", "BEHAVIORAL"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(InterviewUiEvent.Complete)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as InterviewUiState.Review
+        assertNull(state.practiceReport)
     }
 }

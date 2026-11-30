@@ -78,4 +78,22 @@
     <string name="interview_hero_default_description">Complete mock sessions to increase your score and confidence.</string>
     <string name="interview_star_key_points">STAR: %1$s</string>
 
+    <string name="interview_voice_answer">Speak your answer</string>
+    <string name="interview_voice_prompt">Speak your answer</string>
+    <string name="interview_voice_hint">Tap the mic to speak. The transcript lands in the box above and is scored exactly like a typed answer.</string>
+    <string name="interview_voice_unavailable">No speech recognition service is installed on this device — type your answer instead.</string>
+    <string name="interview_answer_score">Answer score</string>
+    <string name="interview_answer_words">%1$d words · %2$d answers scored this session</string>
+    <string name="interview_practice_report">Voice practice — %1$d answers scored</string>
+    <string name="interview_practice_score">Practice score %1$d/100 (60%% STAR coverage, 40%% fluency)</string>
+    <string name="interview_practice_no_gaps">No recurring gaps found — keep this structure.</string>
+    <string name="interview_tip_empty">Record or type an answer first.</string>
+    <string name="interview_tip_situation">Start with the Situation: where and when this happened.</string>
+    <string name="interview_tip_task">State the Task: what you specifically were responsible for.</string>
+    <string name="interview_tip_action">Describe the Action: the steps you took, in first person.</string>
+    <string name="interview_tip_result">Close with the Result: a number or measurable outcome.</string>
+    <string name="interview_tip_fillers">Trim filler words (um, uh, you know); they cost fluency points.</string>
+    <string name="interview_tip_short">Too brief — aim for 60–120 words so the structure shows.</string>
+    <string name="interview_tip_long">Too long — keep it under about 400 words and lead with the result.</string>
+
 </resources>

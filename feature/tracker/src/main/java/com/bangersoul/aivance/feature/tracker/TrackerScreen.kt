@@ -113,6 +113,7 @@ fun TrackerScreen(
                         metrics = state.pipelineMetrics,
                         todayAppliedCount = state.todayAppliedCount,
                         dailyCap = state.dailyCap,
+                        atsScores = state.atsScores,
                         onSetDailyCap = { cap ->
                             viewModel.onEvent(TrackerUiEvent.SetDailyCap(cap))
                         },
@@ -175,7 +176,8 @@ private fun PipelineContent(
     onClose: () -> Unit,
     onDelete: (Long) -> Unit,
     onNotesChange: (Long, String) -> Unit,
-    onNavigateToAnalytics: () -> Unit
+    onNavigateToAnalytics: () -> Unit,
+    atsScores: Map<Long, Int> = emptyMap()
 ) {
     var showCapDialog by remember { mutableStateOf(false) }
 
@@ -210,7 +212,8 @@ private fun PipelineContent(
             onSelect = onSelect,
             onClose = onClose,
             onDelete = onDelete,
-            onNotesChange = onNotesChange
+            onNotesChange = onNotesChange,
+            atsScores = atsScores
         )
     }
 
@@ -389,7 +392,8 @@ private fun PipelineBoard(
     onSelect: (Long) -> Unit,
     onClose: () -> Unit,
     onDelete: (Long) -> Unit,
-    onNotesChange: (Long, String) -> Unit
+    onNotesChange: (Long, String) -> Unit,
+    atsScores: Map<Long, Int> = emptyMap()
 ) {
     if (stages.isEmpty()) {
         AivanceEmptyState(
@@ -422,6 +426,7 @@ private fun PipelineBoard(
     if (selectedApplication != null) {
         ApplicationDetailSheet(
             application = selectedApplication,
+            atsScore = selectedApplication.atsReportId?.let { atsScores[it] },
             onDismiss = onClose,
             onDelete = { onDelete(selectedApplication.id) },
             onNotesChange = { onNotesChange(selectedApplication.id, it) }
@@ -621,6 +626,7 @@ private fun stageColor(stageId: String): Color = when (stageId.uppercase()) {
 @Composable
 private fun ApplicationDetailSheet(
     application: Application,
+    atsScore: Int? = null,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onNotesChange: (String) -> Unit
@@ -661,7 +667,12 @@ private fun ApplicationDetailSheet(
                     label = "TabContent"
                 ) { tab ->
                     when (tab) {
-                        0 -> ApplicationOverviewTab(application, onNotesChange, onDelete = { showDeleteConfirm = true })
+                        0 -> ApplicationOverviewTab(
+                            application = application,
+                            atsScore = atsScore,
+                            onNotesChange = onNotesChange,
+                            onDelete = { showDeleteConfirm = true }
+                        )
                         1 -> ApplicationTasksTab(application)
                         2 -> ApplicationTimelineTab(application)
                     }
@@ -702,6 +713,7 @@ private fun ApplicationWorkspaceHeader(application: Application) {
 @Composable
 private fun ApplicationOverviewTab(
     application: Application,
+    atsScore: Int? = null,
     onNotesChange: (String) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -721,10 +733,33 @@ private fun ApplicationOverviewTab(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
+            val documentCount = listOf(
+                application.resumeVersionId,
+                application.coverLetterVersionId,
+                atsScore
+            ).count { it != null }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(label = stringResource(R.string.tracker_stat_ats_match), value = "${application.atsReportId?.let { 85 } ?: 0}%", icon = Icons.Rounded.Analytics, modifier = Modifier.weight(1f))
-                StatCard(label = stringResource(R.string.tracker_stat_priority), value = stringResource(R.string.tracker_stat_high), icon = Icons.Rounded.Flag, modifier = Modifier.weight(1f))
+                StatCard(
+                    label = stringResource(R.string.tracker_stat_ats_match),
+                    value = atsScore?.let { "$it%" } ?: "—",
+                    icon = Icons.Rounded.Analytics,
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
+                    label = stringResource(R.string.tracker_stat_documents),
+                    value = "$documentCount/3",
+                    icon = Icons.Rounded.Description,
+                    modifier = Modifier.weight(1f)
+                )
             }
+        }
+
+        item {
+            Text(stringResource(R.string.tracker_documents), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            DocumentRow(stringResource(R.string.tracker_doc_resume), application.resumeVersionId != null)
+            DocumentRow(stringResource(R.string.tracker_doc_cover_letter), application.coverLetterVersionId != null)
+            DocumentRow(stringResource(R.string.tracker_doc_ats), atsScore != null, detail = atsScore?.let { "$it%" })
         }
 
         item {
@@ -763,6 +798,30 @@ private fun ApplicationOverviewTab(
                 Text(stringResource(R.string.tracker_delete_application))
             }
         }
+    }
+}
+
+@Composable
+private fun DocumentRow(label: String, attached: Boolean, detail: String? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (attached) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (attached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            text = detail ?: stringResource(
+                if (attached) R.string.tracker_doc_attached else R.string.tracker_doc_missing
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

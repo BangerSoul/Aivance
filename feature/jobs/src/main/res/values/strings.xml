@@ -64,6 +64,8 @@
     <!-- In-app Apply (WebView + AI suggestions) -->
     <string name="apply_title">Apply</string>
     <string name="apply_no_link">No apply link available for this job</string>
+    <string name="apply_link_blocked">This apply link was blocked</string>
+    <string name="apply_link_blocked_desc">The job listing pointed at an address that is not a safe public web page, so it was not opened.</string>
     <string name="apply_ai_assist">AI Apply Assistant</string>
     <string name="apply_ai_assist_desc">Live help while you fill out the application.</string>
     <string name="apply_open_external">Open in browser</string>
@@ -117,6 +119,8 @@
     <string name="ai_assistant">AI Assistant</string>
     <string name="job_apply_now">Apply Now</string>
     <string name="job_track">Track</string>
+    <string name="job_tailor_documents">Tailor documents for this job</string>
+    <string name="jobs_load_more">Load more</string>
     <string name="job_match_readiness">Match Readiness</string>
     <string name="job_match_readiness_detail">How prepared you are for this specific role.</string>
     <string name="job_match_readiness_setup">Add your target role and skills to your profile to see how well you match this role.</string>

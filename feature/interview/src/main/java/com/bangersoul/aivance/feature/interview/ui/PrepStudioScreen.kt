@@ -1,5 +1,12 @@
 package com.bangersoul.aivance.feature.interview.ui
 
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,12 +23,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bangersoul.aivance.core.designsystem.components.*
 import com.bangersoul.aivance.core.designsystem.theme.AivanceTheme
+import com.bangersoul.aivance.core.domain.usecase.interview.PracticeReport
+import com.bangersoul.aivance.core.domain.usecase.interview.PracticeTip
+import com.bangersoul.aivance.core.domain.usecase.interview.SpokenAnswerScore
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
 import com.bangersoul.aivance.feature.interview.R
 import com.bangersoul.aivance.feature.interview.InterviewUiEvent
 import com.bangersoul.aivance.feature.interview.InterviewUiState
@@ -159,6 +173,7 @@ private fun PracticeTab(
         )
         is InterviewUiState.Review -> SessionReviewPanel(
             session = state.session,
+            practiceReport = state.practiceReport,
             onNewSession = { viewModel.onEvent(InterviewUiEvent.Reset) }
         )
         is InterviewUiState.Error -> AivanceEmptyState(
@@ -313,7 +328,17 @@ private fun PracticeHub(
                         FilterChip(
                             selected = type == id,
                             onClick = { type = id },
-                            label = { Text(label) }
+                            label = {
+                                Text(
+                                    label,
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
                         )
                     }
                 }
@@ -435,6 +460,7 @@ private fun LoadingPanel(text: String) {
     }
 }
 
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun ActiveSessionPanel(
     state: InterviewUiState.Active,
@@ -443,9 +469,45 @@ private fun ActiveSessionPanel(
     onComplete: () -> Unit
 ) {
     var answerText by remember { mutableStateOf("") }
+    var recordingUnavailable by remember { mutableStateOf(false) }
     val session = state.session
     val question = session.questions.getOrNull(state.currentQuestionIndex)
     val total = session.questions.size
+    val speakPrompt = stringResource(R.string.interview_voice_prompt)
+    val recorderPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+
+    // The platform recogniser returns text, which is appended to the answer box;
+    // voice answers therefore go through exactly the same scorer and submit.
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val transcript = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!transcript.isNullOrEmpty()) {
+                answerText = if (answerText.isBlank()) transcript else "$answerText $transcript"
+            }
+        }
+    }
+
+    // A device with no speech service throws when launching; surface that
+    // instead of crashing the session.
+    val startListening = {
+        recordingUnavailable = try {
+            speechLauncher.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, speakPrompt)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                }
+            )
+            false
+        } catch (e: ActivityNotFoundException) {
+            true
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -503,8 +565,34 @@ private fun ActiveSessionPanel(
             label = { Text(stringResource(R.string.your_answer)) },
             placeholder = { Text(stringResource(R.string.answer_hint)) },
             modifier = Modifier.fillMaxWidth().height(160.dp),
-            enabled = !state.isSubmitting
+            enabled = !state.isSubmitting,
+            trailingIcon = {
+                IconButton(
+                    onClick = {
+                        if (recorderPermission.status.isGranted) startListening()
+                        else recorderPermission.launchPermissionRequest()
+                    },
+                    enabled = !state.isSubmitting
+                ) {
+                    Icon(
+                        Icons.Rounded.Mic,
+                        contentDescription = stringResource(R.string.interview_voice_answer)
+                    )
+                }
+            }
         )
+        Text(
+            text = stringResource(R.string.interview_voice_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (recordingUnavailable) {
+            Text(
+                text = stringResource(R.string.interview_voice_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
 
         AivancePrimaryButton(
             text = stringResource(R.string.submit_answer),
@@ -515,6 +603,10 @@ private fun ActiveSessionPanel(
             modifier = Modifier.fillMaxWidth(),
             enabled = answerText.length > 20 && !state.isSubmitting
         )
+
+        state.answerScore?.let { score ->
+            AnswerScoreCard(score = score, answeredCount = state.answeredCount)
+        }
 
         if (question != null) {
             OutlinedButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
@@ -527,12 +619,102 @@ private fun ActiveSessionPanel(
     }
 }
 
+/**
+ * Immediate feedback for one answer: the deterministic score, STAR coverage and
+ * the fixes that would raise it. No provider call, so it works offline.
+ */
+@Composable
+private fun AnswerScoreCard(score: SpokenAnswerScore, answeredCount: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScoreGauge(score = score.practiceScore, size = 72.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(R.string.interview_answer_score),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(R.string.interview_answer_words, score.wordCount, answeredCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StarChip("S", score.star.situation)
+                        StarChip("T", score.star.task)
+                        StarChip("A", score.star.action)
+                        StarChip("R", score.star.result)
+                    }
+                }
+            }
+            score.tips.forEach { tip ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Rounded.Lightbulb,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = AivanceTheme.colors.accent
+                    )
+                    Text(
+                        practiceTipText(tip),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One STAR letter: filled when the answer covered that component. */
+@Composable
+private fun StarChip(letter: String, covered: Boolean) {
+    Surface(
+        shape = CircleShape,
+        color = if (covered) AivanceTheme.colors.successContainer else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (covered) AivanceTheme.colors.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
+        Text(
+            text = letter,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun practiceTipText(tip: PracticeTip): String = stringResource(
+    when (tip) {
+        PracticeTip.EMPTY_ANSWER -> R.string.interview_tip_empty
+        PracticeTip.MISSING_SITUATION -> R.string.interview_tip_situation
+        PracticeTip.MISSING_TASK -> R.string.interview_tip_task
+        PracticeTip.MISSING_ACTION -> R.string.interview_tip_action
+        PracticeTip.MISSING_RESULT -> R.string.interview_tip_result
+        PracticeTip.TRIM_FILLERS -> R.string.interview_tip_fillers
+        PracticeTip.TOO_SHORT -> R.string.interview_tip_short
+        PracticeTip.TOO_LONG -> R.string.interview_tip_long
+    }
+)
+
 @Composable
 private fun SessionReviewPanel(
     session: com.bangersoul.aivance.core.common.model.InterviewSession,
+    practiceReport: PracticeReport?,
     onNewSession: () -> Unit
 ) {
     val feedback = session.feedback
+    // Scores come only from answers actually recorded in this session; a
+    // session opened from history has no per-answer data and shows none.
+    val report = practiceReport?.takeIf { it.hasAnswers }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -555,10 +737,57 @@ private fun SessionReviewPanel(
                 }
             }
 
-            // Skill Scores
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(label = stringResource(R.string.interview_stat_communication), value = "85%", icon = Icons.Rounded.RecordVoiceOver, modifier = Modifier.weight(1f))
-                StatCard(label = stringResource(R.string.interview_stat_star), value = "70%", icon = Icons.Rounded.Star, modifier = Modifier.weight(1f))
+            report?.let { scored ->
+                // Skill Scores: measured over this session's answers, never
+                // hard-coded placeholders.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard(
+                        label = stringResource(R.string.interview_stat_communication),
+                        value = "${scored.averageFluencyScore}%",
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        label = stringResource(R.string.interview_stat_star),
+                        value = "${scored.averageStarScore}%",
+                        icon = Icons.Rounded.Star,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                AivanceWorkspaceCard {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.interview_practice_report, scored.answersCount),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(R.string.interview_practice_score, scored.practiceScore),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (scored.tips.isEmpty()) {
+                            Text(
+                                stringResource(R.string.interview_practice_no_gaps),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AivanceTheme.colors.success
+                            )
+                        } else {
+                            scored.tips.forEach { tip ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                                    Icon(
+                                        Icons.Rounded.Lightbulb,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = AivanceTheme.colors.accent
+                                    )
+                                    Text(practiceTipText(tip), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if (feedback.detailedSummary.isNotBlank()) {

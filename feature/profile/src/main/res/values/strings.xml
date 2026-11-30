@@ -246,5 +246,14 @@
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
     </plurals>
+    <string name="cloud_sync_title">Cloud backup</string>
+    <string name="cloud_sync_sub">Store the encrypted backup on an endpoint you control. The server only ever sees ciphertext.</string>
+    <string name="cloud_sync_endpoint">Sync endpoint (https)</string>
+    <string name="cloud_sync_endpoint_hint">https://…</string>
+    <string name="cloud_sync_token">Access token (optional)</string>
+    <string name="cloud_sync_token_saved">A token is saved on this device.</string>
+    <string name="cloud_sync_token_missing">No token saved.</string>
+    <string name="cloud_sync_save">Save</string>
+    <string name="cloud_sync_now">Sync now</string>
 
 </resources>

@@ -26,8 +26,11 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,7 +94,13 @@ fun RecruiterDashboardScreen(
                         RecruiterListContent(
                             state = state,
                             onSelect = { viewModel.onEvent(RecruiterUiEvent.SelectRecruiter(it)) },
-                            onGenerate = { viewModel.onEvent(RecruiterUiEvent.GenerateOutreach(it)) }
+                            onGenerate = { viewModel.onEvent(RecruiterUiEvent.GenerateOutreach(it)) },
+                            onMarkSent = { approved ->
+                                viewModel.onEvent(RecruiterUiEvent.MarkOutreachSent(approved))
+                            },
+                            onLogReply = { content ->
+                                viewModel.onEvent(RecruiterUiEvent.LogOutreachReply(content))
+                            }
                         )
                     }
                 }
@@ -105,7 +114,9 @@ fun RecruiterDashboardScreen(
 private fun RecruiterListContent(
     state: RecruiterUiState.Success,
     onSelect: (Recruiter) -> Unit,
-    onGenerate: (String) -> Unit
+    onGenerate: (String) -> Unit,
+    onMarkSent: (Boolean) -> Unit,
+    onLogReply: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text(stringResource(R.string.verified_contacts), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -140,7 +151,14 @@ private fun RecruiterListContent(
                 isGenerating = state.isGenerating,
                 draftContent = state.draft?.content,
                 outreachError = state.outreachError,
-                onGenerate = onGenerate
+                followUpDate = state.lastOutreach?.nextFollowUpDate,
+                isRecording = state.isRecording,
+                onGenerate = onGenerate,
+                onMarkSent = { onMarkSent(true) },
+                hasSent = state.lastOutreach != null || state.lastReply != null,
+                replyLogged = state.lastReply != null,
+                isRecordingReply = state.isRecordingReply,
+                onLogReply = onLogReply
             )
         }
     }
@@ -152,9 +170,20 @@ private fun OutreachSection(
     isGenerating: Boolean,
     draftContent: String?,
     outreachError: String?,
-    onGenerate: (String) -> Unit
+    followUpDate: Long?,
+    isRecording: Boolean,
+    onGenerate: (String) -> Unit,
+    onMarkSent: () -> Unit,
+    hasSent: Boolean,
+    replyLogged: Boolean,
+    isRecordingReply: Boolean,
+    onLogReply: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var confirmSent by remember { mutableStateOf(false) }
+    var showReplyDialog by remember { mutableStateOf(false) }
+    var replyText by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.personalized_outreach), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -211,8 +240,113 @@ private fun OutreachSection(
                             Text(stringResource(R.string.regenerate), color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { confirmSent = true },
+                        enabled = !isRecording,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.outreach_mark_sent))
+                    }
+                    if (followUpDate != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.outreach_follow_up,
+                                android.text.format.DateFormat.getDateFormat(context)
+                                    .format(java.util.Date(followUpDate))
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
+
+        if (hasSent) {
+            Spacer(Modifier.height(16.dp))
+            DashboardCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    if (replyLogged) {
+                        Text(
+                            text = stringResource(R.string.outreach_reply_logged),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.outreach_reply_title),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = { showReplyDialog = true },
+                            enabled = !isRecordingReply,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.outreach_log_reply))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmSent) {
+        AlertDialog(
+            onDismissRequest = { confirmSent = false },
+            title = { Text(stringResource(R.string.outreach_confirm_title)) },
+            text = { Text(stringResource(R.string.outreach_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmSent = false
+                        onMarkSent()
+                    }
+                ) {
+                    Text(stringResource(R.string.outreach_mark_sent))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSent = false }) {
+                    Text(stringResource(R.string.outreach_cancel))
+                }
+            }
+        )
+    }
+
+    if (showReplyDialog) {
+        AlertDialog(
+            onDismissRequest = { showReplyDialog = false },
+            title = { Text(stringResource(R.string.outreach_reply_title)) },
+            text = {
+                OutlinedTextField(
+                    value = replyText,
+                    onValueChange = { replyText = it },
+                    label = { Text(stringResource(R.string.outreach_reply_hint)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val content = replyText
+                        showReplyDialog = false
+                        replyText = ""
+                        onLogReply(content)
+                    }
+                ) {
+                    Text(stringResource(R.string.outreach_reply_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReplyDialog = false }) {
+                    Text(stringResource(R.string.outreach_cancel))
+                }
+            }
+        )
     }
 }

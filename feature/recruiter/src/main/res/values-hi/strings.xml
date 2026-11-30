@@ -12,4 +12,14 @@
     <string name="ai_draft_for">%1$s के लिए AI ड्राफ्ट</string>
     <string name="copy_draft">ड्राफ्ट कॉपी करें</string>
     <string name="regenerate">पुनः उत्पन्न करें</string>
+    <string name="outreach_mark_sent">भेजा गया के रूप में दर्ज करें</string>
+    <string name="outreach_confirm_title">इस संदेश को भेजा गया दर्ज करें?</string>
+    <string name="outreach_confirm_body">Aivance आपकी ओर से ईमेल नहीं भेजता। पहले ड्राफ्ट अपने मेल ऐप से भेजें, फिर पुष्टि करें ताकि यह दर्ज हो और फ़ॉलो-अप तय हो।</string>
+    <string name="outreach_follow_up">%1$s को फ़ॉलो-अप</string>
+    <string name="outreach_cancel">अभी नहीं</string>
+    <string name="outreach_log_reply">जवाब दर्ज करें</string>
+    <string name="outreach_reply_title">रिक्रूटर ने जवाब दिया</string>
+    <string name="outreach_reply_hint">उन्होंने क्या कहा? (वैकल्पिक)</string>
+    <string name="outreach_reply_confirm">जवाब दर्ज करें</string>
+    <string name="outreach_reply_logged">जवाब दर्ज — फ़ॉलो-अप बंद</string>
 </resources>

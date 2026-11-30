@@ -46,7 +46,12 @@
     <string name="tracker_view_analytics">View Analytics</string>
     <string name="tracker_kanban_board">Kanban Board</string>
     <string name="tracker_stat_ats_match">ATS Match</string>
-    <string name="tracker_stat_priority">Priority</string>
-    <string name="tracker_stat_high">High</string>
+    <string name="tracker_stat_documents">Documents</string>
+    <string name="tracker_documents">Documents sent</string>
+    <string name="tracker_doc_resume">Resume</string>
+    <string name="tracker_doc_cover_letter">Cover letter</string>
+    <string name="tracker_doc_ats">ATS report</string>
+    <string name="tracker_doc_attached">Attached</string>
+    <string name="tracker_doc_missing">Not attached</string>
 
 </resources>

@@ -218,6 +218,9 @@ android {
             // AGP 9.x JVM unit tests throw "Method ... not mocked" when code touches
             // android.util.Log / Build.* (e.g. DownloadManager/UploadManager init blocks).
             isReturnDefaultValues = true
+            // Robolectric needs the merged manifest + resources to launch an
+            // activity; without this it falls back to an empty manifest.
+            isIncludeAndroidResources = true
         }
     }
 }
@@ -302,6 +305,11 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.core)
     testImplementation(libs.androidx.junit)
+    // Screen gallery: renders every screen's real Compose UI on the JVM and
+    // writes PNGs, since no emulator can boot on a KVM-less build host.
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

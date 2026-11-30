@@ -70,7 +70,7 @@ class JobRepositoryImpl @Inject constructor(
                            it.status == com.bangersoul.aivance.sdk.core.ProviderStatus.Ready }
 
             val deferredResults = providers.map { provider ->
-                async { provider to provider.searchJobs(filter, sortOrder, 1) }
+                async { provider to provider.searchJobs(filter, sortOrder, filter.page.coerceAtLeast(1)) }
             }
 
             val results = deferredResults.awaitAll()
@@ -114,33 +114,35 @@ class JobRepositoryImpl @Inject constructor(
             // resolve from the local DB immediately — otherwise tapping a result
             // would fall through to the providers (which rarely answer for an
             // external id) and surface a "Job not found" error.
+            val existingByUrl = filtered
+                .map { it.url }
+                .distinct()
+                .chunked(500)
+                .flatMap { jobDao.getJobsByUrls(it) }
+                .associateBy { it.url }
+            // One company row per name per search: companies are a shared parent
+            // table, so inserting per listing duplicated every employer.
+            val companyIds = mutableMapOf<String, Long>()
             val withDbIds = filtered.map { job ->
-                val existing = jobDao.getJobByUrl(job.url)
+                val existing = existingByUrl[job.url]
+                val companyId = companyIds.getOrPut(job.company) {
+                    companyDao.getCompanyByName(job.company)?.id ?: companyDao.insertCompany(CompanyEntity(
+                        name = job.company,
+                        logoUrl = job.companyLogoUrl,
+                        website = null,
+                        industry = null,
+                        domain = null,
+                        headquarters = null,
+                        socialLinks = emptyMap()
+                    ))
+                }
                 val dbId = if (existing != null) {
                     // Refresh the cached row with the freshest listing data
                     // under the same internal id, so the detail screen never
                     // disagrees with the card the user just tapped.
-                    val companyId = companyDao.insertCompany(CompanyEntity(
-                        name = job.company,
-                        logoUrl = job.companyLogoUrl,
-                        website = null,
-                        industry = null,
-                        domain = null,
-                        headquarters = null,
-                        socialLinks = emptyMap()
-                    ))
                     jobDao.insertJob(job.copy(id = existing.id.toString()).toEntity(companyId))
                     existing.id
                 } else {
-                    val companyId = companyDao.insertCompany(CompanyEntity(
-                        name = job.company,
-                        logoUrl = job.companyLogoUrl,
-                        website = null,
-                        industry = null,
-                        domain = null,
-                        headquarters = null,
-                        socialLinks = emptyMap()
-                    ))
                     jobDao.insertJob(job.toEntity(companyId))
                 }
                 job.copy(id = dbId.toString())

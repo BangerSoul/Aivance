@@ -115,4 +115,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCRMRepository(impl: CRMRepositoryImpl): CRMRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCloudSyncRepository(impl: CloudSyncRepositoryImpl): CloudSyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDataWipeRepository(impl: DataWipeRepositoryImpl): DataWipeRepository
 }

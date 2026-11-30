@@ -6,6 +6,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -14,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bangersoul.aivance.core.designsystem.components.ActionButton
 import com.bangersoul.aivance.core.designsystem.components.AivanceScreen
@@ -80,6 +83,57 @@ fun PrivacyCenterScreen(
                             text = stringResource(R.string.restore_backup),
                             onClick = { importLauncher.launch(arrayOf("*/*")) },
                             icon = Icons.Rounded.PrivacyTip,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Cloud backup
+            val syncConfig by viewModel.syncConfig.collectAsStateWithLifecycle()
+            var endpointInput by remember(syncConfig.endpoint) { mutableStateOf(syncConfig.endpoint) }
+            var tokenInput by remember { mutableStateOf("") }
+
+            DashboardCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.cloud_sync_title), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cloud_sync_sub), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = endpointInput,
+                        onValueChange = { endpointInput = it },
+                        label = { Text(stringResource(R.string.cloud_sync_endpoint)) },
+                        placeholder = { Text(stringResource(R.string.cloud_sync_endpoint_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text(stringResource(R.string.cloud_sync_token)) },
+                        supportingText = {
+                            Text(
+                                if (syncConfig.hasToken) stringResource(R.string.cloud_sync_token_saved)
+                                else stringResource(R.string.cloud_sync_token_missing)
+                            )
+                        },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ActionButton(
+                            text = stringResource(R.string.cloud_sync_save),
+                            onClick = { viewModel.saveSyncConfig(endpointInput, tokenInput.ifBlank { null }) },
+                            icon = Icons.Rounded.Save,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ActionButton(
+                            text = stringResource(R.string.cloud_sync_now),
+                            onClick = { viewModel.syncNow() },
+                            icon = Icons.Rounded.Sync,
                             modifier = Modifier.weight(1f)
                         )
                     }

@@ -10,11 +10,13 @@ import com.bangersoul.aivance.core.domain.engine.CareerStateEngine
 import com.bangersoul.aivance.core.domain.repository.AnalyticsRepository
 import com.bangersoul.aivance.core.domain.repository.ApplicationPreferencesRepository
 import com.bangersoul.aivance.core.domain.repository.ApplicationWorkflowRepository
+import com.bangersoul.aivance.core.domain.repository.AtsRepository
 import com.bangersoul.aivance.core.domain.repository.JobRepository
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventRequest
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventUseCase
 import com.bangersoul.aivance.core.domain.usecase.workflow.TaskGeneratorUseCase
 import com.bangersoul.aivance.core.domain.workflow.WorkflowEngine
+import com.bangersoul.aivance.core.common.model.AtsReport
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -45,6 +47,7 @@ class TrackerViewModelTest {
     private val mockTrackEvent: TrackEventUseCase = mockk()
     private val mockJobRepository: JobRepository = mockk()
     private val mockApplicationPreferences: ApplicationPreferencesRepository = mockk()
+    private val mockAtsRepository: AtsRepository = mockk()
 
     private lateinit var viewModel: TrackerViewModel
 
@@ -59,9 +62,10 @@ class TrackerViewModelTest {
             // updated, so the module's unit tests did not compile.
             mockk(relaxed = true)
         )
+        every { mockAtsRepository.getAllReports() } returns flowOf(Result.Success(emptyList()))
         return TrackerViewModel(
             mockRepository, workflowEngine, mockCareerStateEngine, mockTrackEvent, mockJobRepository,
-            mockApplicationPreferences, KPIEngine()
+            mockApplicationPreferences, KPIEngine(), mockAtsRepository
         )
     }
 
@@ -114,6 +118,31 @@ class TrackerViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state is TrackerUiState.Success)
         assertEquals(0, (state as TrackerUiState.Success).applications.size)
+    }
+
+    @Test
+    fun `ats scores are exposed for applications that linked a report`() = runTest {
+        val app = sampleApp("APPLIED").copy(atsReportId = 77L)
+        coEvery { mockRepository.getApplications() } returns flowOf(Result.Success(listOf(app)))
+
+        viewModel = buildViewModel()
+        every { mockAtsRepository.getAllReports() } returns flowOf(
+            Result.Success(
+                listOf(
+                    AtsReport(
+                        id = 77L,
+                        resumeVersionId = 10L,
+                        jobDescriptionId = 3L,
+                        overallScore = 81,
+                        matchPercentage = 81
+                    )
+                )
+            )
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as TrackerUiState.Success
+        assertEquals(81, state.atsScores[77L])
     }
 
     @Test

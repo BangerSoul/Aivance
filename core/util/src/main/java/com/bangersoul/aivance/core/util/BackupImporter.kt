@@ -33,10 +33,17 @@ class BackupImporter @Inject constructor(
         uri: Uri,
         passphrase: String? = null
     ): CoreResult<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return@withContext Result.Failure(DomainError("Could not read backup file"))
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: return@withContext Result.Failure(DomainError("Could not read backup file"))
+        importBackupBytes(bytes, passphrase)
+    }
 
+    /** Restores an envelope that is already in memory — used by cloud sync. */
+    suspend fun importBackupBytes(
+        bytes: ByteArray,
+        passphrase: String? = null
+    ): CoreResult<Unit> = withContext(Dispatchers.IO) {
+        try {
             // Same-device restore resolves the device-bound secret automatically;
             // cross-device restore requires the explicit passphrase.
             val effectivePassphrase = passphrase ?: backupSecurity.devicePassphrase()

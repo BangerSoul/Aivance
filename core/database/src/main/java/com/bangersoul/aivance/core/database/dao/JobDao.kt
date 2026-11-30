@@ -36,6 +36,10 @@ interface JobDao {
     @Query("SELECT * FROM jobs WHERE url = :url LIMIT 1")
     suspend fun getJobByUrl(url: String): JobEntity?
 
+    /** Batch form of [getJobByUrl] so a search persist costs one query, not one per result. */
+    @Query("SELECT * FROM jobs WHERE url IN (:urls)")
+    suspend fun getJobsByUrls(urls: List<String>): List<JobEntity>
+
     // @Upsert (not REPLACE): the jobs table is a parent for saved_jobs,
     // viewed_jobs, and applications (all ON DELETE CASCADE). INSERT OR REPLACE
     // resolves a primary-key conflict by DELETING the existing job row and

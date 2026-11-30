@@ -153,7 +153,12 @@ class CareerStateEngineGraphPersistenceTest {
             "state must be emitted before the graph is durably written",
             awaitUntil { engine.state.value.graphNodeCount > 0 }
         )
-        assertEquals("exactly one projection was handed to the writer", 1, graphStore.persistCalls.get())
+        // The hand-off runs off the emission path, so it can land a tick after the state is
+        // visible. Wait for it, then pin that it happened exactly once.
+        assertTrue(
+            "the projection must be handed to the writer",
+            awaitUntil { graphStore.persistCalls.get() == 1 }
+        )
         assertEquals("the write is still held open", 0, graphStore.writesCompleted)
         assertEquals("no write has completed, so the revision is still 0", 0L, engine.state.value.graphRevision)
 
@@ -164,6 +169,7 @@ class CareerStateEngineGraphPersistenceTest {
             awaitUntil { engine.state.value.graphRevision == 1L }
         )
         assertEquals(1, graphStore.writesCompleted)
+        assertEquals("exactly one projection was handed to the writer", 1, graphStore.persistCalls.get())
     }
 
     @Test

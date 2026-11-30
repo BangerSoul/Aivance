@@ -27,6 +27,10 @@ sealed interface JobsUiState {
         val jobs: List<JobListing> = emptyList(),
         val filter: JobSearchFilter = JobSearchFilter(),
         val isSearching: Boolean = false,
+        /** A follow-up page is in flight; the existing list stays visible. */
+        val isLoadingMore: Boolean = false,
+        /** False once a page came back with nothing new to append. */
+        val hasMore: Boolean = true,
         val careerContext: com.bangersoul.aivance.core.common.model.CareerState? = null,
         /**
          * Merged fit scores (job id → 0..100): LLM-assisted when the AI provider
@@ -52,6 +56,8 @@ sealed interface JobsUiEvent {
     data class ToggleBookmark(val jobId: String) : JobsUiEvent
     data class ViewDetails(val jobId: String) : JobsUiEvent
     data object Refresh : JobsUiEvent
+    /** Appends the next page of results (no-op while one is loading). */
+    data object LoadMore : JobsUiEvent
 }
 
 sealed interface JobsUiEffect {
@@ -124,6 +130,8 @@ class JobsViewModel @Inject constructor(
                 query = manualSearch.filter.query.ifBlank { profile.targetRole }
             ),
             isSearching = manualSearch.isSearching,
+            isLoadingMore = manualSearch.isLoadingMore,
+            hasMore = manualSearch.hasMore,
             careerContext = careerState,
             fitScores = manualSearch.fitScores
         )
@@ -145,6 +153,7 @@ class JobsViewModel @Inject constructor(
             is JobsUiEvent.ToggleBookmark -> toggleBookmark(event.jobId)
             is JobsUiEvent.ViewDetails -> viewModelScope.launch { _effects.send(JobsUiEffect.NavigateToDetails(event.jobId)) }
             JobsUiEvent.Refresh -> search()
+            JobsUiEvent.LoadMore -> loadMore()
         }
     }
 
@@ -179,13 +188,55 @@ class JobsViewModel @Inject constructor(
             when (result) {
                 is Result.Success -> {
                     val jobs = result.data
-                    _manualSearchState.value = SearchState(jobs = jobs, filter = newFilter, isSearching = false)
+                    _manualSearchState.value = SearchState(
+                        jobs = jobs,
+                        filter = newFilter.copy(page = 1),
+                        isSearching = false,
+                        hasMore = jobs.isNotEmpty()
+                    )
                     scoreFit(jobs)
                 }
                 is Result.Failure -> {
                     val message = result.error.message ?: "Failed to load jobs"
                     _manualSearchState.value = current.copy(isSearching = false, fitScores = emptyMap())
                     _effects.send(JobsUiEffect.ShowSnackbar(message))
+                }
+            }
+        }
+    }
+
+    /**
+     * Appends the next provider page to the current results. Boards overlap, so
+     * items already in the list are dropped by URL; a page that adds nothing is
+     * the signal that there is no more to load.
+     */
+    private fun loadMore() {
+        val current = _manualSearchState.value
+        if (current.isSearching || current.isLoadingMore || !current.hasMore || current.jobs.isEmpty()) return
+        val nextPage = current.page + 1
+        _manualSearchState.value = current.copy(isLoadingMore = true)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            val result = searchJobsUseCase(
+                SearchJobsRequest(filter = current.filter.copy(page = nextPage))
+            )
+            when (result) {
+                is Result.Success -> {
+                    val latest = _manualSearchState.value
+                    val known = latest.jobs.mapTo(HashSet()) { it.url }
+                    val fresh = result.data.filter { known.add(it.url) }
+                    val combined = latest.jobs + fresh
+                    _manualSearchState.value = latest.copy(
+                        jobs = combined,
+                        isLoadingMore = false,
+                        hasMore = fresh.isNotEmpty(),
+                        page = nextPage
+                    )
+                    if (fresh.isNotEmpty()) scoreFit(combined)
+                }
+                is Result.Failure -> {
+                    _manualSearchState.value = _manualSearchState.value.copy(isLoadingMore = false)
+                    _effects.send(JobsUiEffect.ShowSnackbar(result.error.message ?: "Failed to load more jobs"))
                 }
             }
         }
@@ -244,6 +295,9 @@ class JobsViewModel @Inject constructor(
         val jobs: List<JobListing> = emptyList(),
         val filter: JobSearchFilter = JobSearchFilter(),
         val isSearching: Boolean = false,
+        val isLoadingMore: Boolean = false,
+        val hasMore: Boolean = true,
+        val page: Int = 1,
         val fitScores: Map<String, Int> = emptyMap()
     )
 

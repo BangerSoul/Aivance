@@ -131,11 +131,12 @@ than the `—` / `0%` placeholders across three tabs.
 ## G13 — Identity Hub is one profile editor, not two (AUDIT 20)
 ```bash
 ! grep -q "fun PreferencesTab\|Save Preferences" feature/profile/src/main/java/com/bangersoul/aivance/feature/profile/IdentityHubScreen.kt && echo "one editor: ok"
-grep -q 'val tabs = listOf("Identity", "Providers", "Vault", "System")' feature/profile/src/main/java/com/bangersoul/aivance/feature/profile/IdentityHubScreen.kt && echo "four tabs: ok"
+grep -q 'listOf(stringResource(R.string.profile_tab_identity), stringResource(R.string.providers_title), stringResource(R.string.profile_tab_system))' feature/profile/src/main/java/com/bangersoul/aivance/feature/profile/IdentityHubScreen.kt && echo "three tabs: ok"
 ./gradlew :feature:profile:testDebugUnitTest :app:compileDebugKotlin --console=plain
 ```
 EXPECT: both guards print `ok` — the `PreferencesTab` composable and its second
-`Save Preferences` button are gone, and the hub is four tabs — and BUILD
+`Save Preferences` button are gone, and the hub is one editor (three tabs, since
+G16 later folded Vault into Studio ▸ Resumes) — and BUILD
 SUCCESSFUL. Identity and Preferences were the same `UserProfile`: both wrote
 `draftProfile` through `UpdateDraftProfile` and both committed the whole record
 through `SaveDraftProfile`, so the career preferences (remote/visa, target role,
@@ -144,7 +145,7 @@ Identity tab under the same single Edit → Save flow. Read mode renders them
 through the existing `IdentityField` (blank values still read "Not provided"
 rather than a fake `—`), which also stops a preference edit from being stranded
 when the user leaves without pressing the second Save. Tab indices shift
-(Providers 2→1, Vault 3→2, System 4→3), and the `when` falls back to Identity so
+(Providers 2→1, System 3→2; Vault left the hub in G16), and the `when` falls back to Identity so
 a `selectedTab` saved before the merge cannot land on a blank screen.
 
 ## G14 — One pre-auth entry: Welcome is gone, Auth carries the brand (AUDIT 6)
@@ -188,7 +189,7 @@ so no provider list can drift from what is persisted.
 ## G16 — Vault folds into Studio ▸ Resumes; the hub is three tabs (AUDIT 23)
 ```bash
 ! grep -rqE --include=*.kt --exclude-dir=build "DocumentVaultTab|Document Vault" feature/profile && echo "vault tab gone: ok"
-grep -q 'val tabs = listOf("Identity", "Providers", "System")' feature/profile/src/main/java/com/bangersoul/aivance/feature/profile/IdentityHubScreen.kt && echo "three tabs: ok"
+grep -q 'listOf(stringResource(R.string.profile_tab_identity), stringResource(R.string.providers_title), stringResource(R.string.profile_tab_system))' feature/profile/src/main/java/com/bangersoul/aivance/feature/profile/IdentityHubScreen.kt && echo "three tabs: ok"
 ./gradlew :feature:profile:testDebugUnitTest :app:compileDebugKotlin --console=plain
 ```
 EXPECT: both guards print `ok` — the `DocumentVaultTab` composable and the
@@ -288,3 +289,104 @@ The gate is a floor: extract the literal, never allowlist it.
   :app:compileDebugKotlin --console=plain
 ```
 EXPECT: `BUILD SUCCESSFUL` — the release gate for the full combo.
+
+## G21 — HR outreach is recorded only after approval, within the daily cap
+```bash
+./gradlew :core:domain:testDebugUnitTest :feature:recruiter:testDebugUnitTest --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; `RecordOutreachSentUseCaseTest` proves an unapproved
+request writes nothing, an approved one stores status SENT with a follow-up date
+clamped to 1–30 days, an invalid address or empty message is refused, and the
+11th message in 24 h fails with `RateLimitError`; `RecruiterViewModelTest` proves
+the screen event records the real contact address and surfaces a refusal instead
+of showing a sent message.
+
+## G22 — Release variant survives R8, resource shrinking and manifest merge
+```bash
+./gradlew :app:assembleRelease --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL` and release APK(s) under
+`app/build/outputs/apk/release/` plus `app/build/outputs/mapping/release/mapping.txt`
+(ABI splits are on by default: `app-<abi>-release-unsigned.apk`). R8
+(`isMinifyEnabled`), resource shrinking and `proguard-rules.pro` keep rules must
+survive the whole graph; the APK is unsigned here by design, and CI additionally
+runs `-Paivance.requireSigning=true` so a missing keystore fails the build
+instead of silently shipping unsigned.
+
+The production network security config must stay HTTPS-only apart from device
+loopback: `ExampleUnitTest.releaseNetworkSecurityConfigAllowsCleartextOnlyForDeviceLoopback`
+pins `localhost`/`127.0.0.1` and rejects the emulator host `10.0.2.2`, which the
+debug overlay under `app/src/debug/res/xml/` adds back for local development.
+
+## G23 — Release lint reports no errors
+```bash
+./gradlew :app:lintRelease --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL` and `app/build/reports/lint-results-release.txt`
+ending in `0 errors`. Remaining warnings are dependency-update suggestions,
+unused resources, and `TrustAllX509TrustManager` hits inside pdfbox-android's
+BouncyCastle 1.72 jars; the app never instantiates those classes.
+## G24 — A recruiter reply closes the follow-up instead of leaving it pending
+```bash
+./gradlew :core:domain:testDebugUnitTest :feature:recruiter:testDebugUnitTest --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; `RecordOutreachReplyUseCaseTest` proves a reply
+stores an inbound REPLY/`RESPONDED` entry, flips every pending SENT message for
+that recruiter to `RESPONDED` with no follow-up date, substitutes a readable
+note for a blank reply, refuses a blank recruiter id, an oversized reply and a
+reply with nothing pending (writing nothing in each refusal);
+`RecruiterViewModelTest` proves the screen shows the logged reply, clears the
+follow-up on the sent card, and surfaces a refusal as an error instead of a
+phantom reply. It also proves a pending send recorded in an earlier session is
+restored when the recruiter is selected (so the reply can still be logged) and
+that the restore asks the store only for the selected recruiter.
+`RecruiterDaoOutreachTest` runs the same rules against a real in-memory SQLite
+database (Robolectric): pending-only query, the reply update closing follow-ups
+for that recruiter and no other, newest-first history, and the rolling window
+used by the daily cap.
+## G25 — A spoken answer gets a real score, and no score is invented
+```bash
+./gradlew :core:domain:testDebugUnitTest :feature:interview:testDebugUnitTest --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; `SpokenAnswerAnalyzerTest` proves a blank answer is
+empty with an EMPTY_ANSWER tip, a complete structured answer scores 100, filler
+phrases are counted and penalised (cap 48), "like" is not counted as a filler,
+short answers lose the 20-point length penalty (92 for a 16-word STAR answer),
+session summaries ignore blank submissions and only repeat a gap that appears in
+more than half the answers.
+`InterviewViewModelTest` proves a submitted answer is scored, counted and
+persisted trimmed, a blank answer is refused without persisting, moving to the
+next question clears the previous score, completing a session reviews it with a
+measured report, and completing with no answers yields a null report (the review
+shows no numbers rather than placeholders).
+## G26 — Every screen renders, and the screenshot gallery catches clipped UI
+```bash
+./gradlew :app:testDebugUnitTest --tests '*ScreenGalleryTest*' --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL` with 17 tests and 0 failures; a PNG per screen in
+`docs/screenshots/01-splash.png` … `17-privacy.png` (regenerate the contact
+sheet with `montage docs/screenshots/0[1-9]-*.png docs/screenshots/1[0-7]-*.png
+-tile 4x -geometry 476x1032+8+8 -background '#101014'
+docs/screenshots/00-contact-sheet.png`). Each screen renders its production
+composable at 411×891 dp in the dark theme inside a `Surface` that supplies
+`onBackground` content colour, so headings are never black-on-black.
+## G27 — Cloud sync moves only the encrypted envelope, and the newer copy wins
+```bash
+./gradlew :core:util:testDebugUnitTest :core:data:testDebugUnitTest --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; `CloudSyncPolicyTest` proves an `https` endpoint is
+kept, `http` is refused except loopback, and userinfo/query/fragment/other
+schemes are refused; `CloudSyncEngineTest` proves an empty server receives the
+local envelope, an unchanged remote is replaced, a remote written after our last
+upload is handed back for restore, and an unreadable remote timestamp leads to
+an upload; `HttpSyncTransportTest` proves a PUT/GET round-trip through a local
+HTTP server, the bearer header, and a non-2xx answer surfaced as `SyncException`.
+
+## G28 — Delete all data clears tables, preferences and secrets
+```bash
+./gradlew :core:data:testDebugUnitTest --tests '*DataWipeRepositoryImplTest*' --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; the wipe calls `clearAllTables()`, `clearAll()` and
+`clearAllSecrets()` exactly once each, and a failing wipe is returned as a
+failure instead of being reported as success.
+

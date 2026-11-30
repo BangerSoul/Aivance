@@ -1,6 +1,7 @@
 package com.bangersoul.aivance.feature.jobs
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -29,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bangersoul.aivance.core.common.model.Recruiter
+import com.bangersoul.aivance.core.common.validation.SafeUrlPolicy
+import com.bangersoul.aivance.core.common.validation.UrlSafety
+import com.bangersoul.aivance.core.common.validation.WebNavigationAction
 import com.bangersoul.aivance.core.designsystem.components.*
 import com.bangersoul.aivance.core.designsystem.theme.AivanceTheme
 
@@ -123,16 +127,27 @@ fun ApplyBrowserScreen(
         }
     ) {
         val applyUrl = uiState.applyUrl
+        // Second gate behind the ViewModel: nothing reaches the WebView unless
+        // it is a plain public http(s) page on a real domain.
+        val safeApplyUrl = applyUrl?.let {
+            (SafeUrlPolicy.assessNavigation(it) as? UrlSafety.Allowed)?.url
+        }
         if (applyUrl == null && !uiState.isLoading && uiState.error == null) {
             AivanceEmptyState(
                 title = stringResource(R.string.apply_no_link),
                 description = stringResource(R.string.apply_ai_assist_desc),
                 icon = Icons.Rounded.LinkOff
             )
-        } else if (applyUrl != null) {
+        } else if (applyUrl != null && safeApplyUrl == null) {
+            AivanceEmptyState(
+                title = stringResource(R.string.apply_link_blocked),
+                description = stringResource(R.string.apply_link_blocked_desc),
+                icon = Icons.Rounded.GppBad
+            )
+        } else if (safeApplyUrl != null) {
             Box(modifier = Modifier.fillMaxSize()) {
                 HardenedApplyWebView(
-                    url = applyUrl,
+                    url = safeApplyUrl,
                     onWebViewCreated = { webView = it },
                     onOpenExternally = { url -> openExternally(context, url) },
                     onSubmissionDetected = viewModel::onApplicationSubmitted,
@@ -273,6 +288,9 @@ private fun HardenedApplyWebView(
     onSubmissionDetected: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The caller may still hand over an unsafe URL (a regression elsewhere);
+    // refuse to load it rather than trusting the ViewModel alone.
+    val safeUrl = (SafeUrlPolicy.assessNavigation(url) as? UrlSafety.Allowed)?.url
     // Keep a stable reference so the JS bridge and page callbacks always reach
     // the latest callback without recreating the WebView.
     val currentOnSubmit by rememberUpdatedState(onSubmissionDetected)
@@ -284,20 +302,25 @@ private fun HardenedApplyWebView(
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
                         request: WebResourceRequest
-                    ): Boolean {
-                        val target = request.url
-                        val scheme = target.scheme?.lowercase()
-                        // Keep only https(s) apply navigations in-app. Anything
-                        // else (mailto:, tel:, intent:, custom app links) is a
-                        // potential redirect/escape vector, so hand it to the
-                        // system and refuse to load it in the WebView.
-                        return if (scheme == "http" || scheme == "https") {
-                            false
-                        } else {
-                            onOpenExternally(target.toString())
-                            true
+                    ): Boolean =
+                        when (
+                            SafeUrlPolicy.navigationAction(
+                                request.url.toString(),
+                                request.isForMainFrame
+                            )
+                        ) {
+                            // A plain public web page stays in the in-app browser.
+                            WebNavigationAction.KEEP_IN_APP -> false
+                            // mailto:/tel: and other allow-listed hand-offs only.
+                            WebNavigationAction.OPEN_EXTERNALLY -> {
+                                onOpenExternally(request.url.toString())
+                                true
+                            }
+                            // Script, local-file, credential-embedded or private
+                            // host URLs — and every non-web scheme fired from a
+                            // sub-frame — are dropped, never loaded.
+                            WebNavigationAction.BLOCK -> true
                         }
-                    }
 
                     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                         // A redirect to a confirmation/thank-you page is a strong
@@ -335,14 +358,14 @@ private fun HardenedApplyWebView(
                     setSupportMultipleWindows(false)
                 }
                 onWebViewCreated(this)
-                loadUrl(url)
+                safeUrl?.let { loadUrl(it) }
             }
         },
         update = { view ->
             // Reload only when the resolved apply URL actually changes, so
             // recomposition never blows away in-progress form input.
-            if (view.url != url && view.originalUrl != url) {
-                view.loadUrl(url)
+            if (safeUrl != null && view.url != safeUrl && view.originalUrl != safeUrl) {
+                view.loadUrl(safeUrl)
             }
         }
     )
@@ -596,7 +619,11 @@ private fun messageFor(raw: String): String = when (raw) {
 }
 
 private fun openExternally(context: Context, url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    // Only an allow-listed scheme may leave the app: an untrusted page must not
+    // be able to fire Intents, file/content URIs or app deep links at the OS.
+    val target = (SafeUrlPolicy.assessExternalHandoff(url) as? UrlSafety.Allowed)?.url ?: return
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target))
+    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (intent.resolveActivity(context.packageManager) != null) {
         context.startActivity(intent)
     }

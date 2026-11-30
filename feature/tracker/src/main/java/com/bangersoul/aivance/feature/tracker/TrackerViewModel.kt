@@ -11,6 +11,7 @@ import com.bangersoul.aivance.core.domain.analytics.KPIEngine
 import com.bangersoul.aivance.core.domain.engine.CareerStateEngine
 import com.bangersoul.aivance.core.domain.repository.ApplicationPreferencesRepository
 import com.bangersoul.aivance.core.domain.repository.ApplicationWorkflowRepository
+import com.bangersoul.aivance.core.domain.repository.AtsRepository
 import com.bangersoul.aivance.core.domain.repository.JobRepository
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventRequest
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventUseCase
@@ -35,7 +36,9 @@ sealed interface TrackerUiState {
         /** Applications created today (R-07) — compared against [dailyCap]. */
         val todayAppliedCount: Int = 0,
         /** Configurable daily application cap (R-07). */
-        val dailyCap: Int = 5
+        val dailyCap: Int = 5,
+        /** ATS report ID → overall score, for applications that linked a report. */
+        val atsScores: Map<Long, Int> = emptyMap()
     ) : TrackerUiState
     data class Error(val message: String) : TrackerUiState
 }
@@ -73,7 +76,8 @@ class TrackerViewModel @Inject constructor(
     private val trackEventUseCase: TrackEventUseCase,
     private val jobRepository: JobRepository,
     private val applicationPreferencesRepository: ApplicationPreferencesRepository,
-    private val kpiEngine: KPIEngine
+    private val kpiEngine: KPIEngine,
+    private val atsRepository: AtsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TrackerUiState>(TrackerUiState.Loading)
@@ -95,8 +99,9 @@ class TrackerViewModel @Inject constructor(
                 repository.getApplications(),
                 repository.getStages(),
                 careerStateEngine.state,
-                applicationPreferencesRepository.dailyApplicationCap
-            ) { appsRes, stagesRes, careerState, dailyCap ->
+                applicationPreferencesRepository.dailyApplicationCap,
+                atsRepository.getAllReports()
+            ) { appsRes, stagesRes, careerState, dailyCap, reportsRes ->
                 if (appsRes is Result.Success && stagesRes is Result.Success) {
                     val apps = appsRes.data
                     TrackerUiState.Success(
@@ -105,7 +110,10 @@ class TrackerViewModel @Inject constructor(
                         careerState = careerState,
                         pipelineMetrics = calculateMetrics(apps),
                         todayAppliedCount = todayAppliedCount(apps),
-                        dailyCap = dailyCap
+                        dailyCap = dailyCap,
+                        atsScores = (reportsRes as? Result.Success)?.data
+                            ?.associate { it.id to it.overallScore }
+                            ?: emptyMap()
                     )
                 } else {
                     TrackerUiState.Error("Failed to load pipeline")

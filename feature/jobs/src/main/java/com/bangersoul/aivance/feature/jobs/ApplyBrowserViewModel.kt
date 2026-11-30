@@ -15,6 +15,7 @@ import com.bangersoul.aivance.core.domain.repository.crm.CompanyIntelligenceRepo
 import com.bangersoul.aivance.core.domain.repository.crm.RecruiterIntelligenceRepository
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventRequest
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventUseCase
+import com.bangersoul.aivance.core.domain.usecase.application.PrepareApplicationDocumentsUseCase
 import com.bangersoul.aivance.core.domain.usecase.ats.AnalyzeJobDescriptionUseCase
 import com.bangersoul.aivance.core.domain.usecase.ats.AtsAnalysisRequest
 import com.bangersoul.aivance.core.domain.usecase.ats.StreamAtsAnalysisUseCase
@@ -101,7 +102,8 @@ class ApplyBrowserViewModel @Inject constructor(
     private val analyzeJobDescriptionUseCase: AnalyzeJobDescriptionUseCase,
     private val streamAtsAnalysisUseCase: StreamAtsAnalysisUseCase,
     private val streamGenerateCoverLetterUseCase: StreamGenerateCoverLetterUseCase,
-    private val trackEventUseCase: TrackEventUseCase
+    private val trackEventUseCase: TrackEventUseCase,
+    private val prepareApplicationDocuments: PrepareApplicationDocumentsUseCase
 ) : ViewModel() {
 
     private var jobId: String = ""
@@ -197,7 +199,10 @@ class ApplyBrowserViewModel @Inject constructor(
                 ?.firstOrNull { it.jobId == dbJobId }
 
             val now = System.currentTimeMillis()
-            val application = (existing ?: Application(jobId = dbJobId)).copy(
+            // Record which documents went out, so the pipeline can show the
+            // exact resume, letter and ATS score sent to this company.
+            val documents = prepareApplicationDocuments.existing(dbJobId)
+            val application = documents.applyTo(existing ?: Application(jobId = dbJobId)).copy(
                 currentStageId = "APPLIED",
                 status = "ACTIVE",
                 dateApplied = existing?.dateApplied ?: now,

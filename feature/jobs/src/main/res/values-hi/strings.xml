@@ -112,6 +112,8 @@
     <!-- Apply assistant -->
     <string name="apply_title">आवेदन करें</string>
     <string name="apply_no_link">इस नौकरी के लिए कोई आवेदन लिंक उपलब्ध नहीं है</string>
+    <string name="apply_link_blocked">यह आवेदन लिंक ब्लॉक किया गया</string>
+    <string name="apply_link_blocked_desc">नौकरी की लिस्टिंग ने ऐसा पता दिया जो सुरक्षित सार्वजनिक वेब पेज नहीं है, इसलिए उसे नहीं खोला गया।</string>
     <string name="apply_ai_assist">AI आवेदन सहायक</string>
     <string name="apply_ai_assist_desc">आवेदन भरते समय लाइव सहायता।</string>
     <string name="apply_open_external">ब्राउज़र में खोलें</string>
@@ -150,5 +152,8 @@
     <string name="remote_policy_hybrid">हाइब्रिड</string>
     <string name="remote_policy_unknown">अज्ञात</string>
     <string name="company_catalog_available">रिमोट-कंपनी कैटलॉग से</string>
+
+    <string name="job_tailor_documents">इस नौकरी के लिए दस्तावेज़ तैयार करें</string>
+    <string name="jobs_load_more">और लोड करें</string>
 
 </resources>

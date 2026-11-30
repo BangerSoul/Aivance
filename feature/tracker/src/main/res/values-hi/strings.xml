@@ -46,7 +46,13 @@
     <string name="tracker_view_analytics">एनालिटिक्स देखें</string>
     <string name="tracker_kanban_board">कानबन बोर्ड</string>
     <string name="tracker_stat_ats_match">ATS मैच</string>
-    <string name="tracker_stat_priority">प्राथमिकता</string>
-    <string name="tracker_stat_high">उच्च</string>
+
+    <string name="tracker_stat_documents">दस्तावेज़</string>
+    <string name="tracker_documents">भेजे गए दस्तावेज़</string>
+    <string name="tracker_doc_resume">रिज़्यूमे</string>
+    <string name="tracker_doc_cover_letter">कवर लेटर</string>
+    <string name="tracker_doc_ats">ATS रिपोर्ट</string>
+    <string name="tracker_doc_attached">संलग्न</string>
+    <string name="tracker_doc_missing">संलग्न नहीं</string>
 
 </resources>

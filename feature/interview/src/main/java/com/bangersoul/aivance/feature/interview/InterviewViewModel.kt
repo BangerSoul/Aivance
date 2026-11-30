@@ -15,7 +15,10 @@ import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventRequest
 import com.bangersoul.aivance.core.domain.usecase.analytics.TrackEventUseCase
 import com.bangersoul.aivance.core.domain.usecase.interview.GenerateStarPackRequest
 import com.bangersoul.aivance.core.domain.usecase.interview.GenerateStarPackUseCase
+import com.bangersoul.aivance.core.domain.usecase.interview.PracticeReport
 import com.bangersoul.aivance.core.domain.usecase.interview.STARPrepGenerator
+import com.bangersoul.aivance.core.domain.usecase.interview.SpokenAnswerAnalyzer
+import com.bangersoul.aivance.core.domain.usecase.interview.SpokenAnswerScore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -42,9 +45,25 @@ sealed interface InterviewUiState {
     data class Active(
         val session: InterviewSession,
         val currentQuestionIndex: Int = 0,
-        val isSubmitting: Boolean = false
+        val isSubmitting: Boolean = false,
+        /**
+         * Deterministic score of the last submitted answer (STAR coverage plus
+         * fluency), shown right after the answer is recorded. `null` before the
+         * first answer of the session.
+         */
+        val answerScore: SpokenAnswerScore? = null,
+        /** Answers recorded in this session, scored or not, for the practice counter. */
+        val answeredCount: Int = 0
     ) : InterviewUiState
-    data class Review(val session: InterviewSession) : InterviewUiState
+    data class Review(
+        val session: InterviewSession,
+        /**
+         * Voice-practice summary over the session's answers. `null` when the
+         * session was opened without answers (for example, resumed from
+         * history), so the screen shows no invented numbers.
+         */
+        val practiceReport: PracticeReport? = null
+    ) : InterviewUiState
     data class Error(val message: String) : InterviewUiState
 }
 
@@ -88,6 +107,14 @@ class InterviewViewModel @Inject constructor(
 
     private var messageCounter = 0L
     private var historyJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Per-session answer scores. Kept in memory: [InterviewRepository] stores
+     * answer text but exposes no per-answer readback, so a session resumed after
+     * a process death has no scores and the review shows none rather than
+     * guessing.
+     */
+    private val sessionScores = mutableMapOf<String, MutableList<SpokenAnswerScore>>()
 
     init {
         loadHistory()
@@ -161,6 +188,7 @@ class InterviewViewModel @Inject constructor(
 
             if (result is Result.Success) {
                 val session = result.data
+                sessionScores[session.id] = mutableListOf()
                 _uiState.value = InterviewUiState.Active(session = session)
 
                 // Every question path persists onto the session row (R-05), so
@@ -200,7 +228,16 @@ class InterviewViewModel @Inject constructor(
     }
 
     private fun submitAnswer(answerText: String) {
+        val answer = answerText.trim()
         val current = _uiState.value as? InterviewUiState.Active ?: return
+        // A blank submit would record an empty answer against a real question
+        // and score zero; refuse it here so a stray tap changes nothing.
+        if (answer.isEmpty() || current.isSubmitting) return
+
+        // Scored before the repository call: the score is a pure function of the
+        // answer text, so it is ready the moment the write succeeds.
+        val score = SpokenAnswerAnalyzer.analyze(answer)
+
         viewModelScope.launch {
             _uiState.value = current.copy(isSubmitting = true)
 
@@ -209,12 +246,19 @@ class InterviewViewModel @Inject constructor(
                 id = messageId,
                 sessionId = current.session.id,
                 sender = MessageSender.USER,
-                text = answerText
+                text = answer
             )
 
             val result = interviewRepository.submitAnswer(current.session.id, message)
             if (result is Result.Success) {
-                _uiState.value = current.copy(isSubmitting = false)
+                val latest = _uiState.value as? InterviewUiState.Active ?: current
+                val scores = sessionScores.getOrPut(current.session.id) { mutableListOf() }
+                scores += score
+                _uiState.value = latest.copy(
+                    isSubmitting = false,
+                    answerScore = score,
+                    answeredCount = scores.size
+                )
             } else {
                 // Surface the real cause instead of silently swallowing the failure.
                 _uiState.value = InterviewUiState.Error(
@@ -226,7 +270,12 @@ class InterviewViewModel @Inject constructor(
 
     private fun nextQuestion() {
         val current = _uiState.value as? InterviewUiState.Active ?: return
-        _uiState.value = current.copy(currentQuestionIndex = current.currentQuestionIndex + 1)
+        // The score card belongs to the answer just given; clear it when moving
+        // on so it cannot be mistaken for the next question's score.
+        _uiState.value = current.copy(
+            currentQuestionIndex = current.currentQuestionIndex + 1,
+            answerScore = null
+        )
     }
 
     private fun completeSession() {
@@ -237,7 +286,10 @@ class InterviewViewModel @Inject constructor(
             // Reload the session to pick up the AI feedback generated on completion.
             val completed = interviewRepository.getSessionById(current.session.id).firstOrNull()?.getOrNull()
             val reviewSession = completed ?: current.session.copy(isCompleted = true)
-            _uiState.value = InterviewUiState.Review(reviewSession)
+            val report = SpokenAnswerAnalyzer.summarize(
+                sessionScores[current.session.id].orEmpty()
+            ).takeIf { it.hasAnswers }
+            _uiState.value = InterviewUiState.Review(reviewSession, practiceReport = report)
             loadHistory()
         }
     }
@@ -246,6 +298,7 @@ class InterviewViewModel @Inject constructor(
         interviewRepository.getQuestions(sessionId).firstOrNull()?.getOrNull().orEmpty()
 
     private fun reset() {
+        sessionScores.clear()
         _uiState.value = InterviewUiState.Idle()
         loadHistory()
     }

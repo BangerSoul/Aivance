@@ -133,6 +133,48 @@ class JobsViewModelTest {
     }
 
     @Test
+    fun `load more appends the next page without duplicates`() = runTest {
+        coEvery {
+            mockSearchJobs.invoke(SearchJobsRequest(filter = JobSearchFilter(query = "Android")))
+        } returns Result.Success(jobs.take(1))
+        coEvery {
+            mockSearchJobs.invoke(SearchJobsRequest(filter = JobSearchFilter(query = "Android", page = 2)))
+        } returns Result.Success(jobs)
+
+        val viewModel = createViewModel()
+        collectStates(viewModel, backgroundScope)
+
+        viewModel.onEvent(JobsUiEvent.Search("Android"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(JobsUiEvent.LoadMore)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as JobsUiState.Success
+        assertEquals(2, state.jobs.size)
+        assertEquals(2, state.jobs.map { it.id }.distinct().size)
+        assertTrue(state.hasMore)
+    }
+
+    @Test
+    fun `load more stops once a page adds nothing`() = runTest {
+        coEvery { mockSearchJobs.invoke(any()) } returns Result.Success(jobs)
+
+        val viewModel = createViewModel()
+        collectStates(viewModel, backgroundScope)
+
+        viewModel.onEvent(JobsUiEvent.Search("Android"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(JobsUiEvent.LoadMore)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value as JobsUiState.Success
+        assertEquals(2, state.jobs.size)
+        assertFalse("no new rows means the end of the list", state.hasMore)
+    }
+
+    @Test
     fun `a search in flight reports progress instead of a settled zero state`() = runTest {
         // The Discovery screen renders a skeleton while `isSearching` is true and
         // no results are on screen, so a cold query must never resolve to a

@@ -3,6 +3,7 @@ package com.bangersoul.aivance.feature.jobs
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +90,22 @@ fun JobsScreen(
             success?.jobs ?: emptyList()
         }
 
+        // Load the next page when the last results come into view. The ViewModel
+        // guards against overlapping requests and stops once a page adds nothing.
+        val listState = rememberLazyListState()
+        val shouldLoadMore by remember {
+            derivedStateOf {
+                val total = listState.layoutInfo.totalItemsCount
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                total > 0 && lastVisible >= total - 3
+            }
+        }
+        LaunchedEffect(shouldLoadMore) {
+            if (shouldLoadMore && success?.hasMore == true) {
+                viewModel.onEvent(JobsUiEvent.LoadMore)
+            }
+        }
+
         // Restore the search field from the ViewModel's committed query after
         // process death: the VM restores it from SavedStateHandle, the screen
         // reflects it here. Only syncs when the user hasn't typed something
@@ -104,6 +122,7 @@ fun JobsScreen(
         // further down (AUDIT 46/47). Its Quick Match action survives as a
         // guarded chip in the filter row.
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -193,6 +212,22 @@ fun JobsScreen(
                                 onClick = { onNavigateToDetails(job.id) },
                                 onBookmarkClick = { viewModel.onEvent(JobsUiEvent.ToggleBookmark(job.id)) }
                             )
+                        }
+                        if (success?.hasMore == true) {
+                            item(key = "load_more") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (success.isLoadingMore) {
+                                        CircularProgressIndicator(Modifier.size(24.dp))
+                                    } else {
+                                        TextButton(onClick = { viewModel.onEvent(JobsUiEvent.LoadMore) }) {
+                                            Text(stringResource(R.string.jobs_load_more))
+                                        }
+                                    }
+                                }
+                            }
                         }
                         item(key = "bottom_spacer") { Spacer(Modifier.height(80.dp)) }
                     }

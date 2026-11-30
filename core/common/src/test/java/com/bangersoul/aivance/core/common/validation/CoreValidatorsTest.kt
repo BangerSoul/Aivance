@@ -156,4 +156,102 @@ class CoreValidatorsTest {
         assertTrue(result.isInvalid)
         assertEquals(3, (result as ValidationResult.Invalid).errors.size)
     }
+
+    // ── SafeUrlPolicy: the apply-page trust boundary ──
+
+    @Test
+    fun safeUrlPolicy_allowsPublicApplyPages() {
+        for (url in listOf(
+            "https://boards.greenhouse.io/acme/jobs/42",
+            "https://jobs.lever.co/acme/role-1?ref=feed",
+            "HTTP://careers.example.com/apply",
+            // A public address literal is still a real, reachable host.
+            "http://8.8.8.8/apply"
+        )) {
+            assertTrue(url, SafeUrlPolicy.assessNavigation(url) is UrlSafety.Allowed)
+        }
+    }
+
+    @Test
+    fun safeUrlPolicy_blocksScriptAndLocalSchemesFromJobData() {
+        for (url in listOf(
+            "javascript:alert(document.cookie)",
+            "JavaScript:alert(1)",
+            "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+            "file:///data/data/com.bangersoul.aivance/shared_prefs/x.xml",
+            "content://com.android.providers.contacts/contacts",
+            "intent://scan/#Intent;scheme=zxing;end",
+            "about:blank",
+            "blob:https://evil.example/1234"
+        )) {
+            assertTrue(url, SafeUrlPolicy.assessNavigation(url) is UrlSafety.Blocked)
+        }
+    }
+
+    @Test
+    fun safeUrlPolicy_blocksCredentialAndPrivateHostTricks() {
+        for (url in listOf(
+            "https://linkedin.com@evil.example/apply",
+            "https://user:pass@careers.example.com/apply",
+            "http://127.0.0.1:8080/admin",
+            "http://10.0.0.5/apply",
+            "http://192.168.1.10/apply",
+            "http://192.168.1/",
+            "http://1.2.3.4.5/",
+            "http://999.1.1.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://localhost:3000/",
+            "https://[::1]/apply",
+            "https://careers/apply",
+            "https://ex\u0430mple.com/apply"
+        )) {
+            assertTrue(url, SafeUrlPolicy.assessNavigation(url) is UrlSafety.Blocked)
+        }
+    }
+
+    @Test
+    fun safeUrlPolicy_rejectsWhitespaceAndControlCharacterObfuscation() {
+        assertTrue(SafeUrlPolicy.assessNavigation("java\nscript:alert(1)") is UrlSafety.Blocked)
+        assertTrue(SafeUrlPolicy.assessNavigation("   ") is UrlSafety.Blocked)
+        assertTrue(SafeUrlPolicy.assessNavigation("https://careers.example.com/a b") is UrlSafety.Blocked)
+        assertTrue(SafeUrlPolicy.assessNavigation("https://example.com\\@evil.example/") is UrlSafety.Blocked)
+    }
+
+    @Test
+    fun safeUrlPolicy_externalHandoffAllowsOnlyExpectedSchemes() {
+        assertTrue(SafeUrlPolicy.assessExternalHandoff("mailto:recruiter@acme.com") is UrlSafety.Allowed)
+        assertTrue(SafeUrlPolicy.assessExternalHandoff("tel:+919876543210") is UrlSafety.Allowed)
+        assertTrue(SafeUrlPolicy.assessExternalHandoff("https://careers.example.com/apply") is UrlSafety.Allowed)
+        assertTrue(SafeUrlPolicy.assessExternalHandoff("intent://x/#Intent;end") is UrlSafety.Blocked)
+        assertTrue(SafeUrlPolicy.assessExternalHandoff("javascript:alert(1)") is UrlSafety.Blocked)
+    }
+
+    @Test
+    fun navigationAction_blocksSubFrameIntentRedirects() {
+        assertEquals(
+            WebNavigationAction.KEEP_IN_APP,
+            SafeUrlPolicy.navigationAction("https://careers.example.com/apply", isMainFrame = true)
+        )
+        assertEquals(
+            WebNavigationAction.KEEP_IN_APP,
+            SafeUrlPolicy.navigationAction("https://careers.example.com/apply", isMainFrame = false)
+        )
+        assertEquals(
+            WebNavigationAction.OPEN_EXTERNALLY,
+            SafeUrlPolicy.navigationAction("mailto:hr@acme.com", isMainFrame = true)
+        )
+        // Regression: an iframe inside an untrusted apply page must not open apps.
+        assertEquals(
+            WebNavigationAction.BLOCK,
+            SafeUrlPolicy.navigationAction("intent://scan/#Intent;scheme=zxing;end", isMainFrame = false)
+        )
+        assertEquals(
+            WebNavigationAction.BLOCK,
+            SafeUrlPolicy.navigationAction("javascript:alert(1)", isMainFrame = false)
+        )
+        assertEquals(
+            WebNavigationAction.BLOCK,
+            SafeUrlPolicy.navigationAction("https://linkedin.com@evil.example/apply", isMainFrame = true)
+        )
+    }
 }

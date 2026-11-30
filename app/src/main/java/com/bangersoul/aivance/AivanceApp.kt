@@ -264,10 +264,11 @@ class AivanceApp : Application(), Configuration.Provider {
             "periodic_follow_up",
             ExistingPeriodicWorkPolicy.KEEP,
             java.util.concurrent.TimeUnit.DAYS.toPeriodicWorkRequest<FollowUpWorker>(1) {
+                // Reminders must arrive on a normal daily rhythm; requiring device idle
+                // and charging deferred them into doze maintenance windows for days.
                 setConstraints(
                     androidx.work.Constraints.Builder()
-                        .setRequiresDeviceIdle(true)
-                        .setRequiresCharging(true)
+                        .setRequiresBatteryNotLow(true)
                         .build()
                 )
                 addTag("periodic_follow_up")

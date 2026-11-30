@@ -159,7 +159,10 @@ private fun ProviderSelectionStep(
                 Card(
                     onClick = { onSelect(provider.id) },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -168,7 +171,7 @@ private fun ProviderSelectionStep(
                         Icon(Icons.Rounded.Settings, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(provider.name, fontWeight = FontWeight.Bold)
+                            Text(provider.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             Text(provider.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Rounded.NavigateNext, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

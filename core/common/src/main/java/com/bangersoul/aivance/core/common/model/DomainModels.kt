@@ -265,7 +265,8 @@ data class CommunicationHistory(
     val content: String,
     val sentDate: Long,
     val status: String, // "DRAFT", "SENT", "RESPONDED"
-    val notes: String? = null
+    val notes: String? = null,
+    val nextFollowUpDate: Long? = null
 )
 
 @Serializable
@@ -402,7 +403,12 @@ data class JobSearchFilter(
      * title, company or description (e.g. "unpaid", "commission-only", "senior").
      * Empty = no constraint.
      */
-    val excludedKeywords: List<String> = emptyList()
+    val excludedKeywords: List<String> = emptyList(),
+    /**
+     * 1-based results page. Paged providers (Apify boards, Adzuna, …) request
+     * exactly this page; the rest repeat their first page.
+     */
+    val page: Int = 1
 ) {
     /** Combines the structured location parts into a single human-readable string. */
     val structuredLocation: String

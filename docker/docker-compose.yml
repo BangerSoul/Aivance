@@ -1,0 +1,28 @@
+# Android emulator used by scripts/run_docker_emulator.sh for on-device verification.
+# Image is pinned by digest; bump both the tag and the digest together.
+services:
+  emulator:
+    image: budtmo/docker-android:emulator_14.0@sha256:99851f85a033a48da8c2cee48ef9a85d1bfad8dd84822f5bc62c01865ce5356f
+    container_name: aivance-docker-emulator
+    privileged: true
+    ports:
+      - "5555:5555"
+      - "5900:5900"
+      - "6080:6080"
+    environment:
+      EMULATOR_DEVICE: "Samsung Galaxy S10"
+      WEB_VNC: "true"
+      APPIUM: "false"
+    volumes:
+      - emulator-data:/home/androidusr
+    shm_size: "2g"
+    healthcheck:
+      test: ["CMD-SHELL", "adb devices | grep -q emulator"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 120s
+    restart: unless-stopped
+
+volumes:
+  emulator-data:

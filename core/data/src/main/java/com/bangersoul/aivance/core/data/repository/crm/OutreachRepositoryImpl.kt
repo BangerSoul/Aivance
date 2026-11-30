@@ -1,5 +1,6 @@
 package com.bangersoul.aivance.core.data.repository.crm
 
+import com.bangersoul.aivance.core.common.model.CommunicationHistory
 import com.bangersoul.aivance.core.common.model.OutreachDraft
 import com.bangersoul.aivance.core.common.result.CoreResult
 import com.bangersoul.aivance.core.common.result.getOrNull
@@ -66,4 +67,25 @@ class OutreachRepositoryImpl @Inject constructor(
     override suspend fun saveDraft(draft: OutreachDraft): CoreResult<Long> = runCatchingCore {
         recruiterDao.insertDraft(draft.toEntity())
     }
+
+    override fun getHistoryForRecruiter(
+        recruiterId: String
+    ): Flow<CoreResult<List<CommunicationHistory>>> =
+        recruiterDao.getHistoryForRecruiter(recruiterId)
+            .map { rows -> runCatchingCore { rows.map { it.toDomain() } } }
+
+    override suspend fun recordCommunication(entry: CommunicationHistory): CoreResult<Long> =
+        runCatchingCore { recruiterDao.insertHistory(entry.toEntity()) }
+
+    override suspend fun countSentSince(since: Long): CoreResult<Int> =
+        runCatchingCore { recruiterDao.countSentSince(since) }
+
+    override suspend fun getPendingOutreach(
+        recruiterId: String
+    ): CoreResult<List<CommunicationHistory>> = runCatchingCore {
+        recruiterDao.getPendingOutreachForRecruiter(recruiterId).map { it.toDomain() }
+    }
+
+    override suspend fun closePendingOutreach(recruiterId: String): CoreResult<Int> =
+        runCatchingCore { recruiterDao.markOutreachResponded(recruiterId) }
 }

@@ -110,6 +110,26 @@ class BackupExporter @Inject constructor(
     private val backupSecurity: BackupSecurity
 ) {
     suspend fun exportBackup(passphrase: String? = null): CoreResult<Uri> = withContext(Dispatchers.IO) {
+        when (val bytes = exportBackupBytes(passphrase)) {
+            is Result.Success -> try {
+                val file = File(context.cacheDir, "aivance_backup_${System.currentTimeMillis()}.aivance_backup")
+                FileOutputStream(file).use { it.write(bytes.data) }
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file
+                )
+                Result.Success(uri)
+            } catch (e: Exception) {
+                Timber.e(e, "Backup export failed")
+                Result.Failure(DomainError(e.message ?: "Backup export failed", e))
+            }
+            is Result.Failure -> bytes
+        }
+    }
+
+    /** The same encrypted envelope as [exportBackup], held in memory — used by cloud sync. */
+    suspend fun exportBackupBytes(passphrase: String? = null): CoreResult<ByteArray> = withContext(Dispatchers.IO) {
         try {
             // Device-bound secret when the caller doesn't supply one — never a
             // hardcoded value (audit S-04).
@@ -169,17 +189,7 @@ class BackupExporter @Inject constructor(
             )
 
             val jsonString = json.encodeToString(payload)
-            val encryptedBytes = BackupSecurity.encryptString(jsonString, effectivePassphrase)
-
-            val file = File(context.cacheDir, "aivance_backup_${System.currentTimeMillis()}.aivance_backup")
-            FileOutputStream(file).use { it.write(encryptedBytes) }
-
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file
-            )
-            Result.Success(uri)
+            Result.Success(BackupSecurity.encryptString(jsonString, effectivePassphrase))
         } catch (e: Exception) {
             Timber.e(e, "Backup export failed")
             Result.Failure(DomainError(e.message ?: "Backup export failed", e))

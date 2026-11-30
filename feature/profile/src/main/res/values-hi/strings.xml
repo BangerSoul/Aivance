@@ -247,5 +247,14 @@
     <string name="model_download_background_hint">यह एक बड़ी फ़ाइल है। आप ऐप को बैकग्राउंड में रख सकते हैं — डाउनलोड जारी रहेगा।</string>
     <string name="model_download_required">इस प्रदाता का उपयोग करने के लिए मॉडल डाउनलोड करें</string>
     <string name="model_download_required_hint">यह मॉडल पूरी तरह आपके डिवाइस पर चलता है — कोई API कुंजी नहीं, कोई क्लाउड नहीं। एक बार डाउनलोड होने के बाद यह ऑफ़लाइन काम करता है।</string>
+    <string name="cloud_sync_title">क्लाउड बैकअप</string>
+    <string name="cloud_sync_sub">एन्क्रिप्टेड बैकअप को अपने नियंत्रण वाले एंडपॉइंट पर रखें। सर्वर को केवल एन्क्रिप्टेड डेटा दिखता है।</string>
+    <string name="cloud_sync_endpoint">सिंक एंडपॉइंट (https)</string>
+    <string name="cloud_sync_endpoint_hint">https://…</string>
+    <string name="cloud_sync_token">एक्सेस टोकन (वैकल्पिक)</string>
+    <string name="cloud_sync_token_saved">इस डिवाइस पर टोकन सहेजा गया है।</string>
+    <string name="cloud_sync_token_missing">कोई टोकन सहेजा नहीं गया।</string>
+    <string name="cloud_sync_save">सहेजें</string>
+    <string name="cloud_sync_now">अभी सिंक करें</string>
 
 </resources>

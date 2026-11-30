@@ -21,6 +21,7 @@ import com.bangersoul.aivance.sdk.core.ProviderStatus
 import com.bangersoul.aivance.sdk.core.ProviderType
 import com.bangersoul.aivance.sdk.infrastructure.ProviderRegistry
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -185,6 +186,29 @@ class JobRepositoryImplTest {
     }
 
     @Test
+    fun `searchJobs forwards the requested page to providers`() = runTest {
+        val provider = mockk<JobProvider>()
+        every { provider.metadata } returns ProviderMetadata(
+            id = "paged",
+            name = "Paged",
+            type = ProviderType.JOB,
+            version = "1.0.0",
+            description = "Paged provider",
+            author = "Test"
+        )
+        every { provider.status } returns ProviderStatus.Active
+        coEvery { provider.searchJobs(any(), any(), any()) } returns Result.Success(emptyList())
+        every { providerRegistry.getAllProviders() } returns listOf(provider)
+
+        repository.searchJobs(
+            JobSearchFilter(query = "engineer", page = 3),
+            JobSortOrder.RELEVANCE
+        )
+
+        coVerify { provider.searchJobs(match { it.page == 3 }, JobSortOrder.RELEVANCE, 3) }
+    }
+
+    @Test
     fun `searchJobs applies remote-policy catalog filter to provider results`() = runTest {
         val provider = mockk<JobProvider>()
         every { provider.metadata } returns ProviderMetadata(
@@ -210,7 +234,8 @@ class JobRepositoryImplTest {
         )
         every { providerRegistry.getAllProviders() } returns listOf(provider)
         // Caching path inside searchJobs.
-        coEvery { jobDao.getJobByUrl(any()) } returns null
+        coEvery { jobDao.getJobsByUrls(any()) } returns emptyList()
+        coEvery { companyDao.getCompanyByName(any()) } returns null
         coEvery { companyDao.insertCompany(any()) } returns 1L
         coEvery { jobDao.insertJob(any()) } returns 1L
 

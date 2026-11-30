@@ -33,11 +33,57 @@ class PrivacyViewModel @Inject constructor(
     private val assistantRepository: AssistantRepository,
     private val trackEventUseCase: TrackEventUseCase,
     private val backupExporter: BackupExporter,
-    private val backupImporter: BackupImporter
+    private val backupImporter: BackupImporter,
+    private val cloudSyncRepository: CloudSyncRepository,
+    private val dataWipeRepository: DataWipeRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<PrivacyUiState>(PrivacyUiState.Idle)
     val uiState: StateFlow<PrivacyUiState> = _uiState.asStateFlow()
+
+    private val _syncConfig = MutableStateFlow(CloudSyncConfig())
+    val syncConfig: StateFlow<CloudSyncConfig> = _syncConfig.asStateFlow()
+
+    init {
+        loadSyncConfig()
+    }
+
+    fun loadSyncConfig() {
+        viewModelScope.launch {
+            _syncConfig.value = cloudSyncRepository.config()
+        }
+    }
+
+    fun saveSyncConfig(endpoint: String, token: String?) {
+        viewModelScope.launch {
+            try {
+                cloudSyncRepository.saveConfig(endpoint, token)
+                _syncConfig.value = cloudSyncRepository.config()
+                _uiState.value = PrivacyUiState.Success("Cloud sync settings saved.")
+            } catch (e: IllegalArgumentException) {
+                _uiState.value = PrivacyUiState.Error(e.message ?: "Invalid sync endpoint")
+            }
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            _uiState.value = PrivacyUiState.Processing
+            trackEventUseCase(TrackEventRequest("privacy_cloud_sync"))
+            when (val result = cloudSyncRepository.syncNow()) {
+                is Result.Success -> {
+                    _syncConfig.value = cloudSyncRepository.config()
+                    _uiState.value = PrivacyUiState.Success(
+                        when (result.data) {
+                            is CloudSyncOutcome.Uploaded -> "Career data backed up to your sync endpoint."
+                            is CloudSyncOutcome.Restored -> "Career data restored from your sync endpoint."
+                        }
+                    )
+                }
+                is Result.Failure -> _uiState.value = PrivacyUiState.Error(result.error.message)
+            }
+        }
+    }
 
     fun exportData() {
         viewModelScope.launch {
@@ -75,7 +121,10 @@ class PrivacyViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = PrivacyUiState.Processing
             trackEventUseCase(TrackEventRequest("privacy_data_wipe"))
-            _uiState.value = PrivacyUiState.Success("All personal data wipe initiated.")
+            when (val result = dataWipeRepository.wipeAll()) {
+                is Result.Success -> _uiState.value = PrivacyUiState.Success("All personal data deleted from this device.")
+                is Result.Failure -> _uiState.value = PrivacyUiState.Error(result.error.message)
+            }
         }
     }
 }

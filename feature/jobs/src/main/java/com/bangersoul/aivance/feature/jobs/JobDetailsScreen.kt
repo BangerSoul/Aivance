@@ -147,6 +147,7 @@ fun JobDetailsScreen(
                                 job = state.job,
                                 onApplyClick = { viewModel.onEvent(JobDetailsUiEvent.ApplyInApp) },
                                 onApplyAndTrack = { viewModel.onEvent(JobDetailsUiEvent.ApplyAndTrack) },
+                                onTailorDocuments = { viewModel.onEvent(JobDetailsUiEvent.TailorDocuments) },
                                 onCompanyClick = { onNavigateToCompany(state.job.company) }
                             )
                             1 -> JobReadinessContent(
@@ -180,6 +181,7 @@ private fun JobOverviewContent(
     job: JobListing,
     onApplyClick: () -> Unit,
     onApplyAndTrack: () -> Unit,
+    onTailorDocuments: () -> Unit,
     onCompanyClick: () -> Unit = {}
 ) {
     Column(
@@ -224,6 +226,13 @@ private fun JobOverviewContent(
                 icon = Icons.Rounded.PlaylistAdd
             )
         }
+
+        AivanceSecondaryButton(
+            text = stringResource(R.string.job_tailor_documents),
+            onClick = onTailorDocuments,
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.AutoAwesome
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.job_description), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

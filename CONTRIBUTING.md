@@ -278,6 +278,22 @@ A PR cannot be merged unless all automated CI pipeline checks pass:
 * **Rebase and Merge:** Used exclusively when merging release branches into `main`.
 * **Direct Merge Commits:** Prohibited on `main`.
 
+### 5.5 Developer Certificate of Origin (DCO)
+
+AiVance is licensed under Apache-2.0 and takes contributions under the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/). There
+is no CLA to sign.
+
+* Sign every commit with `git commit -s`, which appends
+  `Signed-off-by: Your Name <you@example.com>` using your git identity.
+* The sign-off is your statement that you wrote the change or have the right to
+  submit it under the project licence, and that it carries no licence more
+  restrictive than Apache-2.0.
+* Commits without a matching sign-off are rejected in review; a PR with a
+  missing sign-off can be fixed with `git rebase --signoff <base>`.
+* By signing off you also agree to [TRADEMARK.md](TRADEMARK.md) for any use of
+  the AiVance name, and to [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
 ---
 
 ## 6. CODING STANDARDS

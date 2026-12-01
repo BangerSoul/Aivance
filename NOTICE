@@ -1,0 +1,45 @@
+AiVance
+Copyright 2026 AiVance contributors
+
+This product is licensed under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations under
+the License.
+
+The "AiVance" name, the application icon and the logo are trademarks of the
+AiVance project. The Apache License does not grant permission to use them;
+see TRADEMARK.md.
+
+Third-party components
+----------------------
+
+This product includes software developed by third parties. Each component
+remains under its own license, and none of them are relicensed by the Apache
+License above.
+
+* The Universal Engineering Skills Framework (UESF) tree under `uesf/` is
+  Copyright the UESF contributors and is licensed under the MIT License; the
+  full text is in `uesf/LICENSE`.
+* The Inter and Space Grotesk typefaces under
+  `core/designsystem/src/main/res/font/` are Copyright the Inter and Space
+  Grotesk projects and are licensed under the SIL Open Font License, Version
+  1.1; the full text is in `LICENSES/OFL-1.1.txt`.
+* AndroidX, Kotlin, Kotlin Coroutines, Ktor, OkHttp, Room, Hilt, Coil,
+  WorkManager, Compose and the other Maven artifacts listed in
+  `gradle/libs.versions.toml` are licensed by their respective copyright
+  holders (predominantly Apache License 2.0); the generated inventory with
+  licenses and coordinates is `THIRD_PARTY_NOTICES.md`.
+* Google Firebase, Google Play services, Google ML Kit and MediaPipe LLM
+  Inference are proprietary Google SDKs used under the Google APIs Terms of
+  Service and the Android Software Development Kit License. They are not open
+  source and are not covered by the Apache License above.
+
+`THIRD_PARTY_NOTICES.md` is generated from the resolved runtime classpath by
+`./gradlew generateLicenseReport` and is the authoritative inventory.

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aivance — In-Depth Analysis Report</title>
+<style>
+  :root{
+    --ink:#12151b; --muted:#5b6472; --line:#d9dde4; --accent:#0f6f5c;
+    --soft:#f4f6f8; --warn:#8a5a00; --warnbg:#fdf5e4; --bad:#8c2f2f; --badbg:#fbefef;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9ecef;color:var(--ink);
+    font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .page{width:210mm;min-height:297mm;margin:0 auto 10mm;background:#fff;
+    padding:18mm 18mm 16mm;box-shadow:0 2px 14px rgba(0,0,0,.12)}
+  header{border-bottom:2px solid var(--accent);padding-bottom:10px;margin-bottom:14px}
+  h1{font-size:24px;margin:0 0 4px;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:13px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);
+    margin:20px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+  h3{font-size:14px;margin:12px 0 4px}
+  p{margin:0 0 8px}
+  ul{margin:0 0 8px;padding-left:18px}
+  li{margin:2px 0}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0 4px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+    background:var(--soft);padding:1px 4px;border-radius:3px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 4px}
+  .card{border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+  .card b{display:block;font-size:19px;letter-spacing:-.3px}
+  .card span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .ok{color:var(--accent);font-weight:600}
+  .mid{color:var(--warn);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+  .open{background:var(--warnbg);border-left:3px solid var(--warn);padding:8px 12px;border-radius:0 4px 4px 0}
+  .note{font-size:12.5px;color:var(--muted)}
+  .sev{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+  footer{margin-top:18px;border-top:1px solid var(--line);padding-top:8px;font-size:11.5px;color:var(--muted)}
+  @page{size:A4;margin:0}
+  @media screen and (max-width:820px){
+    body{background:#fff}
+    .page{width:100%;min-height:0;margin:0;padding:16px 14px;box-shadow:none}
+    .cards{grid-template-columns:repeat(2,1fr)}
+    h1{font-size:20px}
+    .sub{font-size:12px}
+    table{font-size:13px}
+  }
+  @media screen and (max-width:640px){
+    h2{margin-top:16px}
+    table thead,.stack tr:first-child,.pillars tr:first-child,.issues tr:first-child{display:none}
+    .stack tr,.pillars tr,.issues tr{display:block;border:1px solid var(--line);border-radius:6px;margin:0 0 8px;padding:5px 0;break-inside:avoid}
+    .stack td,.pillars td,.issues td{display:block;border:0;padding:3px 10px}
+    .stack td:first-child,.pillars td:first-child{font-weight:700}
+    .issues td:first-child{display:none}
+    .issues td:nth-child(2){font-weight:700}
+    .issues td:nth-child(3){font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+  }
+  @media print{
+    body{background:#fff}
+    .page{width:auto;min-height:0;margin:0;box-shadow:none;padding:16mm}
+    h2{break-after:avoid}
+    table,.cards,.open{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Aivance — In-Depth Analysis Report</h1>
+  <div class="sub">Android AI job &amp; career platform · master @ <code>759021c</code> · analysis of 1 Dec 2026</div>
+</header>
+
+<div class="cards">
+  <div class="card"><b>26</b><span>Gradle modules</span></div>
+  <div class="card"><b>1,055</b><span>unit tests, 0 failures*</span></div>
+  <div class="card"><b>15</b><span>job providers</span></div>
+  <div class="card"><b>7</b><span>AI backends</span></div>
+</div>
+<p class="note">*From the stored JUnit results of the last full run on this commit; the suite was not rerun for this report. See “How this was measured”.</p>
+
+<h2>1. What the product is</h2>
+<p>Aivance is a single-user Android app that closes the job-search loop in one place: find job → tailor résumé and cover letter → apply → track the application → contact the recruiter → prepare for the interview. It is a real implementation, not a UI shell: the six pillars of the concept all exist as working code paths wired through a shared domain layer.</p>
+
+<h2>2. Architecture and stack</h2>
+<table class="stack">
+  <tr><th>Area</th><th>What is there</th></tr>
+  <tr><td>Build</td><td>Kotlin 2.4.10, AGP 9.3.1, Compose BOM 2026.06.01, Hilt, 26 Gradle modules (app, navigation, 12 core, 11 feature plus a macrobenchmark module)</td></tr>
+  <tr><td>Size</td><td>686 Kotlin files, about 86.8k lines including tests; 48 files with <code>@Composable</code>, 27 dedicated screen files; 66 use cases in <code>core/domain</code></td></tr>
+  <tr><td>Persistence</td><td>Room 2.8.4, schema v29, 30 entities, 28 registered migrations; Room is also the offline-first source of truth</td></tr>
+  <tr><td>Discovery</td><td>Provider SDK with 15 job providers: public feeds (RemoteOK, Remotive, Jobicy, Arbeitnow) and key-gated APIs (Indeed, LinkedIn, Adzuna, USAJobs, Apify, Greenhouse, Lever, Naukri, Glassdoor, Bayt, ZipRecruiter)</td></tr>
+  <tr><td>AI</td><td>7 providers: OpenAI, Claude, Gemini, Groq, OpenRouter, Ollama and an on-device Gemma model, sharing one OpenAI-compatible base class; cloud-first with on-device fallback</td></tr>
+  <tr><td>Platform</td><td>minSdk 26, target and compile SDK 37; release APKs 41–58 MB per ABI, minified and shrunk</td></tr>
+  <tr><td>Quality gates</td><td>29 acceptance gates in <code>GATES.md</code>; 6 CI workflows (security/pinning scan, compile matrix, per-module tests, lint, emulator instrumented tests, release)</td></tr>
+</table>
+
+<h2>3. Verified state</h2>
+<ul>
+  <li><span class="ok">Green:</span> 1,055 unit tests in 152 suites, 0 failures, 0 errors, 0 skipped in the stored results.</li>
+  <li><span class="ok">Green:</span> <code>:app:lintRelease</code> — 0 errors, 31 warnings, 2 hints (warnings are mostly dependency-update and locale advisories).</li>
+  <li><span class="ok">Green:</span> release build produces four minified APKs; signing is credential-driven and CI fails loudly when the keystore is missing.</li>
+  <li><span class="ok">Green:</span> CI at the merge of PR #49 — 51 of 51 checks passed (from the merge record; not rechecked in this analysis).</li>
+  <li><span class="mid">Partial:</span> instrumented coverage is 17 <code>androidTest</code> files against the 152 unit-test suites; emulator CI exists but real-device UI coverage is the thinnest layer.</li>
+  <li><span class="mid">Unverified here:</span> certificate pins for eight blocked hosts need a <code>security_scan.py --trusted-network</code> run from an unfiltered network; nothing observed suggests they are wrong.</li>
+</ul>
+
+<h2>4. Pillar-by-pillar verdict</h2>
+<table class="pillars">
+  <tr><th>Pillar</th><th>Verdict</th><th>Evidence</th></tr>
+  <tr><td>Résumé building</td><td><span class="ok">Strong</span></td><td>Versioned résumés, ATS scoring (<code>CalculateATSScoreUseCase</code>), per-job tailoring via <code>PrepareApplicationDocumentsUseCase</code></td></tr>
+  <tr><td>Cover letters</td><td><span class="ok">Strong</span></td><td>Generated per job, streamed generation, PDF export, tied to the application row</td></tr>
+  <tr><td>Job discovery</td><td><span class="mid">Good but fragile</span></td><td>16 providers behind one SDK; public feeds are durable, key-gated and scraping-style sources are not</td></tr>
+  <tr><td>Apply and track</td><td><span class="ok">Strong</span></td><td>Validated apply URLs, hardened WebView (<code>SafeUrlPolicy</code>), pipeline board, follow-up worker, document IDs stored on the application</td></tr>
+  <tr><td>HR outreach</td><td><span class="mid">Works, legally exposed</span></td><td>Discovery, drafts, approval-gated send, 10-per-24h rate limit, reply tracking — but contact data comes from scraping</td></tr>
+  <tr><td>Interview prep</td><td><span class="ok">Good</span></td><td>STAR coverage 60% + fluency 40% scorer, filler/length penalties, voice transcription through the same path, reports computed not hardcoded</td></tr>
+</table>
+<p>The strongest part is engineering discipline: scoring is deterministic and lives in <code>core/domain</code> with tests, release hardening is real (no cleartext, no script/data URLs, real data wipe), and the known loop defects — null document IDs, a save counting as an application, hardcoded 85% interview scores — were fixed with regression tests.</p>
+
+<h2>5. Where it actually hurts</h2>
+<table class="issues">
+  <tr><th>#</th><th>Issue</th><th>Severity</th><th>Why it matters</th></tr>
+  <tr><td>1</td><td>Provider dependency</td><td><span class="bad">High</span></td><td>Key-gated providers break or bill the moment a key lapses or its quota ends; scraping-grade sources (Naukri, Glassdoor, some Indeed variants) sit in a terms-of-service grey zone and rot silently. Only the public feeds are durable.</td></tr>
+  <tr><td>2</td><td>HR contact collection</td><td><span class="bad">High</span></td><td>Scraping recruiter emails and phones at scale triggers GDPR/DPDP obligations and anti-scraping terms. The app is careful about <em>sending</em> (approval, rate limit) but not about the provenance of <em>collection</em>.</td></tr>
+  <tr><td>3</td><td>No crash reporting</td><td><span class="bad">High for release</span></td><td>No Crashlytics (or equivalent) dependency anywhere. Field failures on a shipped app would be invisible; there is no stack trace pipeline.</td></tr>
+  <tr><td>4</td><td>APK size</td><td><span class="mid">Medium</span></td><td>52 MB arm64, driven by PDF tooling. Acceptable, but a per-ABI App Bundle would cut install size meaningfully.</td></tr>
+  <tr><td>5</td><td>AI quality is provider-bound</td><td><span class="mid">Medium</span></td><td>ATS and interview scoring are solid heuristics, but résumé and letter quality swing with whichever key the user supplies, and no eval harness ties output quality to outcomes.</td></tr>
+  <tr><td>6</td><td>Release blockers are operational</td><td><span class="mid">Medium</span></td><td>Play data-safety submission and the 10%→50%→100% rollout gates are written but not submitted; pin verification is blocked on network access.</td></tr>
+  <tr><td>7</td><td>Instrumented coverage</td><td><span class="mid">Medium</span></td><td>17 <code>androidTest</code> files versus 1,055 unit tests; real-device UI regressions are the least-covered area.</td></tr>
+</table>
+
+<h2>6. Bottom line</h2>
+<p>Functionally, all six pillars of the concept exist, are wired together and are tested: this is a legitimate product, not a prototype. The distance to “shippable at scale” is not architecture. It is (a) legal and durability risk in how jobs and contacts are sourced, (b) observability — crash reporting and outcome analytics — and (c) store-side steps only the owner can complete.</p>
+<p><b>Next highest-leverage moves:</b> add crash reporting first; then give discovery a provider health/fallback story so one dead API does not empty the feed; then narrow HR discovery to a compliant source before any public release. Nothing on that list is a rewrite.</p>
+
+<h2>7. How this was measured</h2>
+<p class="note">Counts come from the working tree at <code>759021c</code>: <code>settings.gradle.kts</code> (modules), a Kotlin file/line count excluding <code>build/</code>, the stored JUnit XML under each module’s <code>test-results/</code> (tests, failures), <code>app/build/reports/lint-results-release.txt</code>, the release APK listing, <code>GATES.md</code>, the CI workflow files, and the provider/AI directories. The suite itself was not rerun for this report, so the 1,055/0 figure describes the last full run on this commit rather than a fresh execution. Items marked “unverified here” are exactly that.</p>
+
+<h2>8. Open items</h2>
+<div class="open">
+  <ul>
+    <li><b>Play Console:</b> paste <code>DATA_SAFETY_DECLARATION.md</code> §1–§5 into the data-safety form and drive the rollout by §7 — store-side, not code.</li>
+    <li><b>Certificate pins:</b> eight hosts need a <code>security_scan.py --trusted-network</code> run from a trusted network; nothing here shows them wrong.</li>
+    <li><b>Cloud sync:</b> no endpoint is chosen; any WebDAV folder or object-store PUT URL works, and the app needs no change for it.</li>
+    <li><b>Decision needed:</b> which HR contact source to keep once the scraping path is narrowed to a compliant one.</li>
+  </ul>
+</div>
+
+<footer>
+  Aivance analysis · generated from the repository at <code>759021c</code> · 1 Dec 2026 · figures cited are from stored build and test artifacts, not a fresh run.
+</footer>
+
+</div>
+</body>
+</html>

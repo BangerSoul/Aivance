@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <string name="dash_greeting_fallback">सुप्रभात 👋</string>
     <string name="dash_designation_fallback">आपका करियर कमांड सेंटर</string>

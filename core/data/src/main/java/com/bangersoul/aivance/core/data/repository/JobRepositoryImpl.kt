@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.data.repository
 
 import com.bangersoul.aivance.core.common.enums.JobSortOrder
@@ -18,6 +22,7 @@ import com.bangersoul.aivance.core.database.model.CompanyEntity
 import com.bangersoul.aivance.core.database.model.SavedJobEntity
 import com.bangersoul.aivance.core.database.model.ViewedJobEntity
 import com.bangersoul.aivance.core.domain.repository.JobRepository
+import com.bangersoul.aivance.core.domain.provider.ProviderHealthRegistry
 import com.bangersoul.aivance.core.domain.repository.ProviderRepository
 import com.bangersoul.aivance.sdk.api.EnrichmentProvider
 import com.bangersoul.aivance.sdk.api.JobProvider
@@ -39,7 +44,8 @@ class JobRepositoryImpl @Inject constructor(
     private val normalizer: JobNormalizer,
     private val filterMatcher: JobFilterMatcher,
     private val companyCatalog: CompanyCatalog,
-    private val providerRepository: ProviderRepository
+    private val providerRepository: ProviderRepository,
+    private val providerHealth: ProviderHealthRegistry
 ) : JobRepository {
 
     override fun getJobs(): Flow<CoreResult<List<JobListing>>> {
@@ -69,11 +75,28 @@ class JobRepositoryImpl @Inject constructor(
                 .filter { it.status == com.bangersoul.aivance.sdk.core.ProviderStatus.Active ||
                            it.status == com.bangersoul.aivance.sdk.core.ProviderStatus.Ready }
 
-            val deferredResults = providers.map { provider ->
+            // A provider that failed twice in a row is skipped until its
+            // cooldown ends; the remaining sources still answer, so a dead board
+            // degrades the result set instead of breaking the search.
+            val queriedProviders = providers.filter { providerHealth.isAvailable(it.metadata.id) }
+            if (providers.isNotEmpty() && queriedProviders.isEmpty()) {
+                throw Exception(
+                    "All ${providers.size} job providers are cooling down after repeated failures. " +
+                        "Try again in a few minutes."
+                )
+            }
+
+            val deferredResults = queriedProviders.map { provider ->
                 async { provider to provider.searchJobs(filter, sortOrder, filter.page.coerceAtLeast(1)) }
             }
 
             val results = deferredResults.awaitAll()
+            results.forEach { (provider, result) ->
+                when (result) {
+                    is Result.Success -> providerHealth.recordSuccess(provider.metadata.id)
+                    is Result.Failure -> providerHealth.recordFailure(provider.metadata.id)
+                }
+            }
             val providerResults = results.flatMap { (provider, result) ->
                 when (result) {
                     is Result.Success -> result.data.map { normalizer.normalize(provider.metadata.id, it) }
@@ -91,7 +114,7 @@ class JobRepositoryImpl @Inject constructor(
             // there was genuinely nothing (fresh/offline, no cache) to serve.
             // An empty result from a provider that *succeeded* stays empty: "no
             // matches" is a real, truthful answer, not an error.
-            val allProvidersFailed = providers.isNotEmpty() && results.none { (_, r) -> r is Result.Success }
+            val allProvidersFailed = queriedProviders.isNotEmpty() && results.none { (_, r) -> r is Result.Success }
             if (allProvidersFailed && providerResults.isEmpty()) {
                 throw Exception("All job providers failed. Check your connection and try again.")
             }

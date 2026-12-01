@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 import sqlite3, re, json, os, sys
 
 KOTLIN = 'core/database/src/main/java/com/bangersoul/aivance/core/database/AivanceDatabase.kt'

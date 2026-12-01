@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 set -e
 
 echo "🚀 Starting AiVance Docker Android Emulator with noVNC Web RDP Browser Access..."

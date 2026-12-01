@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <!--
     Data extraction rules for Aivance (Android 12+).
     Security audit S-05: mirrors backup_rules.xml. The Room database carries

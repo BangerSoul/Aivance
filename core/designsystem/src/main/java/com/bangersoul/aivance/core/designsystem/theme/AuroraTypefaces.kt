@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 @file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 
 package com.bangersoul.aivance.core.designsystem.theme

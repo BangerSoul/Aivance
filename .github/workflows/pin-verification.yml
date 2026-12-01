@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 name: Pin Re-verification
 
 # P1-02: Scheduled live-pin re-verification + rotation runbook.

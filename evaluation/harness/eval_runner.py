@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """
 eval_runner.py - Automated AI Evaluation CLI Runner for AiVance
 Executes evaluation testbed across AI providers (Gemini, Claude, OpenAI, Groq, Gemma)
@@ -390,6 +394,67 @@ class AIEvaluationSuite:
 
 
 # ---------------------------------------------------------------------------
+# Quality Baseline Gate
+# ---------------------------------------------------------------------------
+
+def load_quality_baseline(path: Path) -> Dict[str, Any]:
+    """Read a frozen baseline and refuse one that cannot gate anything."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    thresholds = data.get("thresholds")
+    if not isinstance(thresholds, dict) or not thresholds:
+        raise ValueError(f"{path} has no 'thresholds' map")
+    for metric_path, rule in thresholds.items():
+        if not isinstance(rule, dict) or not ({"min", "max"} & set(rule)):
+            raise ValueError(f"{path}: threshold '{metric_path}' needs a 'min' or 'max'")
+    return data
+
+
+def _metric_value(provider_result: Dict[str, Any], dotted: str) -> Any:
+    node: Any = provider_result
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def evaluate_quality_baseline(
+    eval_data: Dict[str, Any], baseline: Dict[str, Any]
+) -> List[str]:
+    """Return one line per threshold breach; an empty list means the gate passes."""
+    if baseline.get("requires_mock") and not eval_data.get("is_mock"):
+        return [
+            "baseline is a mock-mode gate: rerun with --mock "
+            "(live provider scores are not comparable to frozen thresholds)"
+        ]
+
+    providers: List[str] = eval_data.get("providers") or []
+    if not providers:
+        return ["no providers were evaluated, so the baseline gate would pass vacuously"]
+
+    failures: List[str] = []
+    for provider in providers:
+        result = eval_data.get("results", {}).get(provider)
+        if not isinstance(result, dict) or not result:
+            failures.append(f"{provider}: no result produced")
+            continue
+        for metric_path, rule in baseline["thresholds"].items():
+            value = _metric_value(result, metric_path)
+            if not isinstance(value, (int, float)):
+                failures.append(f"{provider}: {metric_path} is missing or not a number")
+                continue
+            if "min" in rule and value < rule["min"]:
+                failures.append(
+                    f"{provider}: {metric_path}={value} < required min {rule['min']}"
+                )
+            if "max" in rule and value > rule["max"]:
+                failures.append(
+                    f"{provider}: {metric_path}={value} > allowed max {rule['max']}"
+                )
+    return failures
+
+
+# ---------------------------------------------------------------------------
 # CLI Entry Point
 # ---------------------------------------------------------------------------
 
@@ -420,6 +485,12 @@ def main() -> int:
         type=str,
         default=str(BENCHMARKS_DIR / "latest_results.md"),
         help="Path for generated Markdown benchmark report",
+    )
+    parser.add_argument(
+        "--baseline",
+        type=str,
+        default=None,
+        help="Frozen quality baseline JSON; the run exits non-zero on any threshold breach",
     )
     parser.add_argument(
         "--runs",
@@ -479,6 +550,26 @@ def main() -> int:
 
     print("-" * 75)
     print(f"\n[SUCCESS] Benchmark report successfully written to: {saved_path}")
+
+    if not args.baseline:
+        return 0
+
+    baseline_path = Path(args.baseline)
+    try:
+        baseline = load_quality_baseline(baseline_path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"[GATE] cannot use baseline {baseline_path}: {exc}", file=sys.stderr)
+        return 2
+
+    breaches = evaluate_quality_baseline(eval_data, baseline)
+    if breaches:
+        print(f"\n[GATE] FAILED against {baseline_path.name}:", file=sys.stderr)
+        for line in breaches:
+            print(f"  - {line}", file=sys.stderr)
+        return 1
+
+    print(f"[GATE] PASSED against {baseline_path.name} "
+          f"({len(baseline['thresholds'])} thresholds x {len(eval_data['providers'])} providers)")
     return 0
 
 

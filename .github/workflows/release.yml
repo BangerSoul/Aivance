@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 name: Release
 
 # The workflow RELEASE_GUIDE.md and DEPLOYMENT_GUIDE.md describe, but which did
@@ -208,6 +212,20 @@ jobs:
             app/build/outputs/native-debug-symbols/
           retention-days: 365
           if-no-files-found: warn
+
+      # The resolved runtime classpath is the inventory's source of truth; the
+      # CI licence job already fails on copyleft, so what ships here is the
+      # component list this build was actually made from.
+      - name: Generate third-party component inventory
+        run: ./gradlew generateLicenseReport --console=plain
+
+      - name: Upload third-party component inventory
+        uses: actions/upload-artifact@v7
+        with:
+          name: aivance-third-party-inventory
+          path: THIRD_PARTY_NOTICES.md
+          retention-days: 365
+          if-no-files-found: error
 
       - name: Upload to Google Play
         if: inputs.publish_to_play

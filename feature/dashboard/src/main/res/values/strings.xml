@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <string name="dash_greeting_fallback">Good Morning 👋</string>
     <string name="dash_designation_fallback">Your career command center</string>

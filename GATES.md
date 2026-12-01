@@ -390,3 +390,89 @@ EXPECT: `BUILD SUCCESSFUL`; the wipe calls `clearAllTables()`, `clearAll()` and
 `clearAllSecrets()` exactly once each, and a failing wipe is returned as a
 failure instead of being reported as success.
 
+
+---
+
+## Legal and release hardening (L0–L3, H1, H6)
+
+## G29 — The project is Apache-2.0 and every file carries an SPDX header
+```bash
+reuse lint
+head -2 LICENSE
+```
+EXPECT: `Congratulations! Your project is compliant`; `1215 / 1215` files with
+copyright *and* licence information; LICENSE line 1 is blank and line 2 is
+`Apache License`.
+
+## G30 — The third-party licence gate is generated, committed and copyleft-free
+```bash
+./gradlew --offline generateLicenseReport --console=plain
+git diff --exit-code -- THIRD_PARTY_NOTICES.md
+```
+EXPECT: `BUILD SUCCESSFUL`; `THIRD_PARTY_NOTICES.md` is unchanged by the run
+(the committed copy matches the resolved runtime classpath); the only GPL entry
+is `checker-compat-qual` under the Classpath Exception; no AGPL or SSPL.
+
+## G31 — Governance, trademark and legal protocol docs exist
+```bash
+ls GOVERNANCE.md CODE_OF_CONDUCT.md TRADEMARK.md docs/legal/*.md \
+   .github/PULL_REQUEST_TEMPLATE.md
+grep -c "Signed-off-by" CONTRIBUTING.md
+```
+EXPECT: every path listed; `grep -c` prints at least 1 (the DCO section).
+
+## G32 — Crash reports respect consent and never carry PII (H1)
+```bash
+./gradlew --offline :core:data:testDebugUnitTest --tests '*AnalyticsEngineTest*' --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; 32 tests, 0 failures; a report with consent off
+reaches no sink; with consent on the sink sees `[redacted]` where the message
+held an email or phone, and sensitive context keys are redacted while
+`step=apply` survives.
+
+## G33 — One command verifies the tree and writes the ledger (H6)
+```bash
+./verify.sh --fast
+python3 -c "import json;print(json.load(open('verification/latest.json'))['passed'])"
+```
+EXPECT: workflow YAML parses and `actionlint` is clean, `reuse lint` is
+compliant, the licence report is unchanged, `:app:compileDebugKotlin` succeeds,
+and the ledger prints `True` as the last line.
+
+## G34 — A dead job board is skipped, not retried on every search (H2)
+```bash
+./gradlew --offline :core:data:testDebugUnitTest --tests '*JobRepositoryImplTest*' --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; 12 tests, 0 failures; a provider that fails twice is
+not called on the third search and the failure names the cooldown; the registry
+reports DOWN inside the 5-minute window, available after it, and HEALTHY again
+after one success.
+
+## G35 — Bulk-scraped recruiter contacts cannot be messaged (H3)
+```bash
+./gradlew --offline :core:domain:testDebugUnitTest --tests '*RecordOutreachSentUseCaseTest*' --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`, 0 failures; a `BULK_SCRAPED` contact is refused with a
+`DomainError` and stores nothing, while a `COMPANY_CAREERS_PAGE` contact is
+recorded.
+
+## G36 — AI quality is gated against a frozen baseline (H4)
+```bash
+python3 evaluation/harness/eval_runner.py --mock --runs 3 \
+  --output evaluation/benchmarks/latest_results.md \
+  --baseline evaluation/benchmarks/quality_baseline.json
+```
+EXPECT: exit 0 and `[GATE] PASSED against quality_baseline.json`
+(7 thresholds × 5 providers). Negative control: a copy of the baseline with
+`overall_score.min` raised to 99 exits 1 and prints one line per breaching
+provider naming the metric, the measured value and the threshold.
+
+## G37 — Release path ships an App Bundle and the pillar screens render (H5)
+```bash
+./gradlew --offline :app:bundleRelease -Paivance.disableAbiSplits=true --console=plain
+ls -l app/build/outputs/bundle/release/app-release.aab
+./gradlew --offline :app:testDebugUnitTest --tests '*ScreenGalleryTest*' --console=plain
+```
+EXPECT: `BUILD SUCCESSFUL`; `app-release.aab` exists; the gallery smoke renders
+every pillar screen (dashboard, jobs, tracker, resume studio, cover letter,
+interview prep, assistant, recruiters) without a Compose exception.

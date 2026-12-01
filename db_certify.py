@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """DB certification validator — independent re-implementation (Phase 5/7/8/9).
 
 Replays migrations against real SQLite with PRAGMA foreign_keys=ON and:

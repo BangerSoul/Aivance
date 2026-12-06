@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.domain.usecase.crm
 
 import com.bangersoul.aivance.core.common.model.CommunicationHistory
@@ -8,6 +12,8 @@ import com.bangersoul.aivance.core.common.result.Result
 import com.bangersoul.aivance.core.common.result.ValidationError
 import com.bangersoul.aivance.core.common.result.getOrNull
 import com.bangersoul.aivance.core.common.validation.EmailValidator
+import com.bangersoul.aivance.core.domain.crm.ContactProvenance
+import com.bangersoul.aivance.core.domain.crm.RecruiterContactPolicy
 import com.bangersoul.aivance.core.domain.repository.crm.OutreachRepository
 import com.bangersoul.aivance.core.domain.usecase.UseCase
 import javax.inject.Inject
@@ -22,7 +28,9 @@ data class RecordOutreachRequest(
     val content: String,
     /** False until the user confirms the message really went out. */
     val approved: Boolean,
-    val followUpInDays: Int = OUTREACH_FOLLOW_UP_DAYS
+    val followUpInDays: Int = OUTREACH_FOLLOW_UP_DAYS,
+    /** Where the contact came from; bulk-harvested contacts are refused. */
+    val contactProvenance: ContactProvenance = ContactProvenance.USER_ENTERED
 )
 
 /**
@@ -59,6 +67,14 @@ class RecordOutreachSentUseCase @Inject constructor(
         }
         if (!EmailValidator.validate(input.contactEmail).isValid) {
             return Result.Failure(ValidationError("email", "The contact e-mail address is not valid."))
+        }
+        if (!RecruiterContactPolicy.isOutreachAllowed(input.contactProvenance)) {
+            return Result.Failure(
+                DomainError(
+                    RecruiterContactPolicy.refusalReason(input.contactProvenance)
+                        ?: "This contact may not be used for outreach."
+                )
+            )
         }
 
         val sentInWindow = outreachRepository.countSentSince(now - DAY_MS).getOrNull() ?: 0

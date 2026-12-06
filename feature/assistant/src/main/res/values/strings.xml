@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <string name="assistant_provider_unavailable_title">Provider unavailable</string>
     <string name="assistant_provider_unavailable_detail">The AI provider could not be reached. Check your provider configuration or try again.</string>

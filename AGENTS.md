@@ -9,7 +9,9 @@
    - Locate and inspect root `LICENSE`, `COPYING`, `NOTICE`, or `THIRD_PARTY_NOTICES.md`.
    - Identify the project license type (e.g. MIT, Apache-2.0, BSD, GPL, AGPL, Proprietary).
    - Enforce incompatible code prohibition: NEVER introduce code under more restrictive licenses (e.g., no GPL/AGPL in MIT/Apache repos without dual license).
+   <!-- REUSE-IgnoreStart -->
    - Check if SPDX headers (`// SPDX-License-Identifier: MIT`) or DCO sign-offs (`Signed-off-by: Name <email>`) are required.
+   <!-- REUSE-IgnoreEnd -->
 
 2. **Gate 2: Contribution Guidelines & Repository Standards Discovery**
    - Inspect `CONTRIBUTING.md`, `DEVELOPING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, and style configs (`.editorconfig`, `.prettierrc`, ESLint, Ruff, rustfmt, Clippy).

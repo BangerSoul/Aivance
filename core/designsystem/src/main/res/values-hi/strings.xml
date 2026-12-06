@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <string name="ds_keyword_a11y_matched">कीवर्ड: %1$s, मैच किया गया</string>
     <string name="ds_keyword_a11y_missing">कीवर्ड: %1$s, अनुपस्थित</string>

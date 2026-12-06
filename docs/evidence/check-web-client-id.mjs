@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 // Prove that the google-services Gradle plugin produced a real
 // default_web_client_id (not a placeholder) from the installed
 // app/google-services.json.

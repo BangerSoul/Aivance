@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance
 
 import android.app.Application
@@ -7,6 +11,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.bangersoul.aivance.core.data.analytics.CrashReporter
 import com.bangersoul.aivance.core.data.telemetry.StructuredTimberTree
 import com.bangersoul.aivance.core.domain.repository.ProviderRepository
 import com.bangersoul.aivance.core.domain.telemetry.TelemetryEngine
@@ -54,6 +59,9 @@ class AivanceApp : Application(), Configuration.Provider {
     @Inject
     lateinit var providerRepository: ProviderRepository
 
+    @Inject
+    lateinit var crashReporter: CrashReporter
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -63,6 +71,7 @@ class AivanceApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         initializeLogging()
+        crashReporter.syncConsentState()
         checkEnvironmentIntegrity()
         scheduleAllPeriodicWorkers()
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.util.sync
 
 /** Moves opaque encrypted backup envelopes between this device and a sync server. */

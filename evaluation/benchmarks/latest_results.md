@@ -1,6 +1,6 @@
 # AiVance AI Model Evaluation & Leaderboard Report
 
-> **Generated:** 2026-09-22 08:05:28 UTC  
+> **Generated:** 2026-12-01 20:17:50 UTC  
 > **Execution Mode:** `Deterministic Mock Golden Testbed (--mock)`  
 > **Evaluated Datasets:** `all`  
 > **Target Platform:** AiVance Career AI Engine (Mobile & Backend Services)

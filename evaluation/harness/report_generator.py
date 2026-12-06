@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """
 report_generator.py - Generates comprehensive Markdown evaluation reports and leaderboards for AiVance.
 """

@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 // Prove the debug build variant will use the registered release applicationId
 // (com.bangersoul.aivance) when built with -Paivance.useRegisteredAppId=true.
 //

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """
 metrics.py - AI Evaluation Framework Metrics Calculator
 Pure Python module computing accuracy, determinism, grounding, hallucination, and cost metrics for AiVance AI model evaluations.

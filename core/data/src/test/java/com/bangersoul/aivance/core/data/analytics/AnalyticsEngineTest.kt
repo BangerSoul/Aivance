@@ -1,6 +1,12 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.data.analytics
 
 import com.bangersoul.aivance.core.common.dto.ConsentPreferences
+import com.bangersoul.aivance.core.common.telemetry.PiiScrubber
+import com.bangersoul.aivance.core.domain.telemetry.CrashSink
 import com.bangersoul.aivance.core.common.dto.PerformanceMetric
 import com.bangersoul.aivance.core.data.telemetry.TelemetryEngineImpl
 import com.bangersoul.aivance.core.database.dao.AiAnalyticsDao
@@ -244,20 +250,74 @@ class AnalyticsEngineTest {
     @Test
     fun `crashReporter respects consent`() {
         analyticsEngine.updateConsent(ConsentPreferences(crashReportingEnabled = false))
-        val reporter = CrashReporter(analyticsEngine, telemetryEngine)
+        val sink = RecordingCrashSink()
+        val reporter = CrashReporter(analyticsEngine, telemetryEngine, setOf(sink))
         reporter.recordException(RuntimeException("Test crash"))
+        assertTrue("a report left the device without consent", sink.reports.isEmpty())
     }
 
     @Test
     fun `crashReporter records exception`() {
-        val reporter = CrashReporter(analyticsEngine, telemetryEngine)
+        val reporter = CrashReporter(analyticsEngine, telemetryEngine, emptySet())
         reporter.recordException(RuntimeException("Test"), mapOf("context" to "unit_test"))
     }
 
     @Test
     fun `crashReporter logs breadcrumb`() {
-        val reporter = CrashReporter(analyticsEngine, telemetryEngine)
+        val reporter = CrashReporter(analyticsEngine, telemetryEngine, emptySet())
         reporter.logBreadcrumb("test_action", mapOf("key" to "value"))
+    }
+
+    @Test
+    fun `crashReporter sends one scrubbed report once consent is granted`() {
+        val sink = RecordingCrashSink()
+        val reporter = CrashReporter(analyticsEngine, telemetryEngine, setOf(sink))
+
+        reporter.recordException(
+            IllegalStateException("Apply failed for priya.sharma@example.com +91 98765 43210"),
+            mapOf("user_email" to "priya.sharma@example.com", "step" to "apply")
+        )
+
+        assertEquals(1, sink.reports.size)
+        val report = sink.reports.single()
+        assertEquals("Apply failed for [redacted] [redacted]", report.message)
+        assertFalse(report.message.contains("@"))
+        assertFalse(report.message.contains("98765"))
+        assertEquals("[redacted]", report.context["user_email"])
+        assertEquals("apply", report.context["step"])
+    }
+
+    @Test
+    fun `crashReporter pushes the consent decision to every sink`() {
+        val sink = RecordingCrashSink()
+        val reporter = CrashReporter(analyticsEngine, telemetryEngine, setOf(sink))
+
+        analyticsEngine.updateConsent(ConsentPreferences(crashReportingEnabled = false))
+        reporter.syncConsentState()
+        assertEquals(false, sink.enabled)
+
+        analyticsEngine.updateConsent(ConsentPreferences(crashReportingEnabled = true))
+        reporter.syncConsentState()
+        assertEquals(true, sink.enabled)
+    }
+
+    @Test
+    fun `breadcrumb attributes are scrubbed before reaching the sink`() {
+        val sink = RecordingCrashSink()
+        val reporter = CrashReporter(analyticsEngine, telemetryEngine, setOf(sink))
+
+        reporter.recordNetworkRequest("https://jobs.example.test/api?token=abc123def456", "GET", 200, 42)
+
+        val (_, attributes) = sink.breadcrumbs.single()
+        assertEquals("https://jobs.example.test/api?token=[redacted]", attributes["url"])
+        assertEquals("200", attributes["status"])
+    }
+
+    @Test
+    fun `scrubber leaves non-personal diagnostics intact`() {
+        assertEquals("Job 4242 applied in 3s", PiiScrubber.scrub("Job 4242 applied in 3s"))
+        assertEquals("id 1234567 not found", PiiScrubber.scrub("id 1234567 not found"))
+        assertEquals("[redacted]", PiiScrubber.scrub("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl"))
     }
 
     // ── FeatureCategory Enum Tests ──────────────────
@@ -286,5 +346,29 @@ class AnalyticsEngineTest {
 
         // verify(exactly = 2) { mockDao.insertAnalyticsEvents(any()) }
         Unit
+    }
+
+    private class RecordingCrashSink : CrashSink {
+        data class Report(val throwable: Throwable, val message: String, val context: Map<String, String>)
+
+        val reports = mutableListOf<Report>()
+        val breadcrumbs = mutableListOf<Pair<String, Map<String, String>>>()
+        var enabled: Boolean? = null
+
+        override fun recordException(
+            throwable: Throwable,
+            message: String,
+            context: Map<String, String>
+        ) {
+            reports += Report(throwable, message, context)
+        }
+
+        override fun logBreadcrumb(name: String, attributes: Map<String, String>) {
+            breadcrumbs += name to attributes
+        }
+
+        override fun setEnabled(enabled: Boolean) {
+            this.enabled = enabled
+        }
     }
 }

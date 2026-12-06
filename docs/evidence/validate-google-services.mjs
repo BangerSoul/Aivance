@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 // Validate a google-services.json for the Aivance "Continue with Google" flow.
 //
 // It proves, from the file itself, every property that must hold for the

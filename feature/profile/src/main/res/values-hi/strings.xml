@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <!-- Common -->
     <string name="back">वापस</string>
@@ -45,16 +52,10 @@
     <string name="tech_career_intelligence_sub">रिज़्यूमे · ATS · नौकरियां · भर्तीकर्ता · इंटरव्यू · पाइपलाइन</string>
     <string name="about_architecture">एक मल्टी-मॉड्यूल Gradle आर्किटेक्चर के साथ निर्मित — कोर SDK, डेटा, डोमेन और फीचर परतें एक ही करियर ऑपरेटिंग सिस्टम के रूप में मिलकर काम करती हैं।</string>
     <string name="open_source_licenses">ओपन सोर्स लाइसेंस</string>
-    <string name="license_androidx">AndroidX / Jetpack</string>
-    <string name="license_kotlin">Kotlin और Coroutines</string>
-    <string name="license_material">Material Design आइकन</string>
-    <string name="license_okhttp">OkHttp / Retrofit</string>
-    <string name="license_room">Room / Hilt (Google)</string>
-    <string name="license_coil">Coil इमेज लोडिंग</string>
-    <string name="license_workmanager">WorkManager / Firebase</string>
     <string name="license_provider_sdks">Groq / Gemini / OpenRouter SDKs</string>
-    <string name="license_apache">Apache लाइसेंस 2.0</string>
     <string name="license_provider_terms">प्रदाता की शर्तें देखें</string>
+    <string name="licenses_show_all">सभी %1$d लाइब्रेरी दिखाएँ</string>
+    <string name="licenses_show_less">कम दिखाएँ</string>
     <string name="view_license">लाइसेंस देखें</string>
     <string name="made_with_care">हर नौकरी चाहने वाले के लिए प्यार से बनाया गया</string>
 

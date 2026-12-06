@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 name: Module-Triggered Tests
 
 # Runs unit tests ONLY for modules whose source files changed in the

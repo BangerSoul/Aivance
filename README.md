@@ -116,7 +116,7 @@ Maximize your career growth with Aivance by following these five steps:
 [![Kotlin](https://img.shields.io/badge/kotlin-2.4.10-purple?logo=kotlin)](https://kotlinlang.org)
 [![AGP](https://img.shields.io/badge/AGP-9.3.1-green?logo=android)](https://developer.android.com/build/releases/gradle-plugin)
 [![API](https://img.shields.io/badge/minSdk-26-green)](https://developer.android.com/studio)
-[![License](https://img.shields.io/badge/license-proprietary-lightgrey)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 ✅ **Current build: COMPILATION SUCCESSFUL** — All 26 Gradle modules compile without errors.
 
@@ -177,14 +177,23 @@ Alternatively, you can provide the API key directly within the app:
 
 ## License
 
-AiVance is **proprietary, all rights reserved**. It is a commercial product
-distributed through the Google Play Store, and the source in this repository is
-provided for the project's own development, operations and maintenance.
+Copyright 2026 AiVance contributors.
 
-The full terms — including the no-redistribution and no-reverse-engineering
-restrictions — are in the [LICENSE](LICENSE) file. Please do not open a public
-issue for a security problem; see [SECURITY.md](SECURITY.md) for the private
-reporting path.
+AiVance is free software, licensed under the **Apache License, Version 2.0**.
+You may use, modify and redistribute the source and the built application,
+including commercially, provided you keep the copyright and attribution
+notices, state the changes you made, and do not use the AiVance name or logo
+to endorse your fork — see [TRADEMARK.md](TRADEMARK.md). The full terms are in
+[LICENSE](LICENSE) and [NOTICE](NOTICE); the reasoning behind the relicensing
+is in [docs/legal/RELICENSING.md](docs/legal/RELICENSING.md).
 
-The third-party libraries AiVance depends on remain under their own licenses,
-and the in-app About screen links to each of them.
+Contributions are inbound under the same Apache-2.0 terms and require a
+`Signed-off-by` line (DCO) — see [CONTRIBUTING.md](CONTRIBUTING.md). Please do
+not open a public issue for a security problem; see [SECURITY.md](SECURITY.md)
+for the private reporting path.
+
+The third-party libraries and SDKs AiVance depends on remain under their own
+licenses. The generated inventory is
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), the policy is
+[docs/legal/THIRD_PARTY_POLICY.md](docs/legal/THIRD_PARTY_POLICY.md), and the
+in-app About screen links to each dependency.

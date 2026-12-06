@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.feature.profile
 
 import android.content.Intent
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +32,10 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +62,8 @@ fun AboutScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val notices = remember { LicenseInventory.load(context) }
+    var showAllNotices by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AivanceTopBar(
@@ -194,26 +205,32 @@ fun AboutScreen(
 
             // ── Licenses ─────────────────────────────────────────────────
             item { AboutSectionHeader(stringResource(R.string.open_source_licenses)) }
-            item {
-                LicenseRow(stringResource(R.string.license_androidx), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
-            }
-            item {
-                LicenseRow(stringResource(R.string.license_kotlin), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
-            }
-            item {
-                LicenseRow(stringResource(R.string.license_material), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
-            }
-            item {
-                LicenseRow(stringResource(R.string.license_okhttp), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
-            }
-            item {
-                LicenseRow(stringResource(R.string.license_room), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
-            }
-            item {
-                LicenseRow(stringResource(R.string.license_coil), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
-            }
-            item {
-                LicenseRow(stringResource(R.string.license_workmanager), stringResource(R.string.license_apache), "https://www.apache.org/licenses/LICENSE-2.0.html")
+            if (notices.isNotEmpty()) {
+                item {
+                    Text(
+                        text = LicenseInventory.summary(notices),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                items(
+                    if (showAllNotices) notices else LicenseInventory.preview(notices),
+                    key = { "license-${it.coordinate}" }
+                ) { entry ->
+                    LicenseRow(
+                        name = entry.displayName,
+                        license = entry.license,
+                        url = entry.url
+                    )
+                }
+                item {
+                    TextButton(onClick = { showAllNotices = !showAllNotices }) {
+                        Text(
+                            if (showAllNotices) stringResource(R.string.licenses_show_less)
+                            else stringResource(R.string.licenses_show_all, notices.size)
+                        )
+                    }
+                }
             }
             item {
                 LicenseRow(stringResource(R.string.license_provider_sdks), stringResource(R.string.license_provider_terms), "https://groq.com/")

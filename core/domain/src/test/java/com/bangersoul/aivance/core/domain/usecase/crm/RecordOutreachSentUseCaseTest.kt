@@ -1,10 +1,16 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.domain.usecase.crm
 
 import com.bangersoul.aivance.core.common.model.CommunicationHistory
 import com.bangersoul.aivance.core.common.model.OutreachDraft
 import com.bangersoul.aivance.core.common.result.CoreResult
+import com.bangersoul.aivance.core.common.result.DomainError
 import com.bangersoul.aivance.core.common.result.RateLimitError
 import com.bangersoul.aivance.core.common.result.Result
+import com.bangersoul.aivance.core.domain.crm.ContactProvenance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -70,14 +76,16 @@ class RecordOutreachSentUseCaseTest {
         approved: Boolean = true,
         email: String = "hr@acme.com",
         content: String = "Hi, I applied for the Android role — happy to share details.",
-        followUpInDays: Int = RecordOutreachSentUseCase.DEFAULT_FOLLOW_UP_DAYS
+        followUpInDays: Int = RecordOutreachSentUseCase.DEFAULT_FOLLOW_UP_DAYS,
+        contactProvenance: ContactProvenance = ContactProvenance.USER_ENTERED
     ) = RecordOutreachRequest(
         recruiterId = "rec_1",
         contactEmail = email,
         type = "EMAIL",
         content = content,
         approved = approved,
-        followUpInDays = followUpInDays
+        followUpInDays = followUpInDays,
+        contactProvenance = contactProvenance
     )
 
     @Test
@@ -154,5 +162,26 @@ class RecordOutreachSentUseCaseTest {
         val distantSaved = (RecordOutreachSentUseCase(distant)
             .record(request(followUpInDays = 999), now) as Result.Success).data
         assertEquals(now + RecordOutreachSentUseCase.MAX_FOLLOW_UP_DAYS * day, distantSaved.nextFollowUpDate)
+    }
+
+    @Test
+    fun `refuses outreach to a bulk-scraped contact and stores nothing`() = runTest {
+        val repo = FakeOutreachRepository()
+        val result = RecordOutreachSentUseCase(repo)
+            .record(request(contactProvenance = ContactProvenance.BULK_SCRAPED), now)
+
+        assertTrue(result is Result.Failure)
+        assertTrue((result as Result.Failure).error is DomainError)
+        assertTrue(repo.stored.isEmpty())
+    }
+
+    @Test
+    fun `allows outreach to a contact from the company careers page`() = runTest {
+        val repo = FakeOutreachRepository()
+        val result = RecordOutreachSentUseCase(repo)
+            .record(request(contactProvenance = ContactProvenance.COMPANY_CAREERS_PAGE), now)
+
+        assertTrue(result is Result.Success)
+        assertEquals(1, repo.stored.size)
     }
 }

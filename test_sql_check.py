@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """Mechanical validation of every seed INSERT / scalar query in MigrationTest.kt
 against the exported Room schemas. Builds the base DB at each seed version with
 PRAGMA foreign_keys=ON and executes the exact SQL from the Kotlin test file.

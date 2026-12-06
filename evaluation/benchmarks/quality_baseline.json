@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frozen_at": "2026-12-01",
+  "requires_mock": true,
+  "comment": "Frozen against the deterministic mock corpus (runs=3). Lower a threshold only with an accompanying docs/evidence note explaining why the product regressed and what was done about it.",
+  "thresholds": {
+    "overall_score": { "min": 85.0 },
+    "resume_extraction.f1_score": { "min": 0.85 },
+    "ats_scoring.std_dev": { "max": 1.0 },
+    "ats_scoring.range_compliance_pct": { "min": 95.0 },
+    "interview_evaluation.rubric_alignment_pct": { "min": 90.0 },
+    "hallucination.grounding_score": { "min": 95.0 },
+    "hallucination.hallucination_rate": { "max": 2.0 }
+  }
+}

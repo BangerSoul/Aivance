@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <string name="analytics_not_measured">अभी कुछ स्कोर नहीं</string>
     <string name="analytics_not_measured_detail">करियर हेल्थ, प्रगति और आउटकम सिम्युलेटर सभी आपके स्कोरिंग इतिहास से पड़ते हैं, इसलिए जब तक कुछ वास्तविक न हो, वे छिपे रहते हैं।</string>

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <resources>
     <!-- Accessibility descriptions for the shared ATS keyword chip and score gauge. -->
     <string name="ds_keyword_a11y_matched">Keyword: %1$s, Matched</string>

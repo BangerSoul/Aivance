@@ -1,4 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?><!--
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2026 AiVance contributors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
+<!--
+
    Backup rules for Aivance (API < 31 full backup).
    Security audit S-05: the Room database contains plaintext PII (interview
    transcripts, resume sections, cover letters, recruiter contacts, profile)

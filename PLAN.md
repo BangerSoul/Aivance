@@ -135,6 +135,47 @@ Release build (done):
             round-trip/auth/500 against a local HTTP server, wipe repository
             cases.
 
+## Phase 3 — Open-source licence and hardening (L0–L3, H1–H6)
+
+Licensing (L0–L3, done):
+
+- [x] L0: `LICENSE` is the canonical Apache-2.0 text; `NOTICE`,
+      `docs/legal/RELICENSING.md`, rewritten `README.md`; no proprietary wording
+      left in the repo.
+- [x] L1: unlicensed `skills-pack/` removed; bundled fonts licensed
+      (`LICENSES/OFL-1.1.txt`, `docs/legal/FONTS.md`); dataset provenance
+      recorded; `google-services.json` replaced by a gitignored placeholder and
+      the Firebase plugin applied only when a real config exists.
+- [x] L2: `REUSE.toml` with SPDX headers on every file; `generateLicenseReport`
+      writes `THIRD_PARTY_NOTICES.md`, fails on copyleft/unknown, and feeds the
+      About screen through `LicenseInventory`; CI job “License & Provenance”.
+- [x] L3: `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `TRADEMARK.md`,
+      `docs/legal/{THIRD_PARTY_POLICY,DATA_PROTECTION,SCRAPING_POLICY,RELEASE_LEGAL_CHECKLIST}.md`,
+      PR template, DCO section in `CONTRIBUTING.md`.
+
+Hardening (H1–H6):
+
+- [x] H1: `CrashReporter` gates on consent, scrubs through `PiiScrubber`, and
+      fans out to `CrashSink`s; `FirebaseCrashSink` uploads a rebuilt throwable so
+      raw messages never leave the device.
+- [x] H2: `ProviderHealthRegistry` circuit-breaker wired into `searchJobs`; a
+      dead board is skipped for the cooldown instead of retried every search.
+- [x] H3: `RecruiterContactPolicy` refuses bulk-scraped contacts.
+- [x] H4: `evaluation/harness/eval_runner.py --baseline` compares the
+      deterministic corpus against `evaluation/benchmarks/quality_baseline.json`
+      (7 thresholds × 5 providers) and exits 1 on any breach; CI job
+      “AI Quality Baseline”; evidence in `docs/evidence/ai-quality-baseline.md`;
+      `verify.sh` runs it as the `ai-quality` step.
+- [x] H5: release path verified to produce `app/build/outputs/bundle/release/app-release.aab`
+      with `-Paivance.disableAbiSplits=true` (per-ABI APK splits stay the default
+      for sideload); pillar screens are exercised by the gallery smoke
+      (`:app:testDebugUnitTest --tests '*ScreenGalleryTest*'`).
+- [x] H6: `./verify.sh` is the single entry point; it writes
+      `verification/latest.json` for the ledger.
+
+Known gap for H5: the workspace has no `/dev/kvm`, so the instrumented smoke
+suite (`android-emulator.yml`) runs only on CI runners, not here.
+
 ## Owner steps (not code, cannot be done from this workspace)
 
 - Play Console: paste the answers from `DATA_SAFETY_DECLARATION.md` §1–§5 into

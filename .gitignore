@@ -65,3 +65,10 @@ __pycache__/
 *.pyc
 keystore.env
 crave.conf
+
+# Per-project Firebase config: copy google-services.example.json and fill it in
+/app/google-services.json
+
+# verify.sh output: generated per run, quoted by the reports, never committed
+/verification/
+/tmp-verify/

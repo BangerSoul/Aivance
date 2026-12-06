@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 name: Android Emulator & Instrumented Tests
 
 # Replaces the previous "Docker Emulator & Web Browser RDP Testing" workflow,

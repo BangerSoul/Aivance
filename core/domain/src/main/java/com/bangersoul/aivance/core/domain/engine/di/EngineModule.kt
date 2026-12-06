@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.domain.engine.di
 
 import com.bangersoul.aivance.core.domain.analytics.RecommendationEngine

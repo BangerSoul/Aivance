@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 import java.util.Properties
 
 plugins {
@@ -7,7 +11,14 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.plugin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
-    alias(libs.plugins.google.services)
+    // Resolved on the build-script classpath here, applied conditionally below:
+    // a checkout without a Firebase config must still build. Google Sign-In and
+    // Firebase AI are unavailable until app/google-services.json is supplied.
+    alias(libs.plugins.google.services) apply false
+}
+
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 // Phase 4 (STEP 3): real-API integration-test keys. Read from the gitignored
@@ -299,6 +310,11 @@ dependencies {
     implementation(libs.androidx.camera.core)
     implementation(libs.material)
     implementation(libs.androidx.profileinstaller)
+
+    // Crash reporting: Crashlytics captures native and Java crashes; the sink
+    // stays inert (and uploads nothing) until a real Firebase config is present.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

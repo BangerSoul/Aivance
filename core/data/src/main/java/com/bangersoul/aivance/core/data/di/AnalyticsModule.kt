@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.data.di
 
 import com.bangersoul.aivance.core.data.analytics.AnalyticsEngineImpl
@@ -5,12 +9,14 @@ import com.bangersoul.aivance.core.data.analytics.CrashReporter
 import com.bangersoul.aivance.core.data.analytics.PerformanceCollector
 import com.bangersoul.aivance.core.data.telemetry.TelemetryEngineImpl
 import com.bangersoul.aivance.core.domain.analytics.AnalyticsEngine
+import com.bangersoul.aivance.core.domain.telemetry.CrashSink
 import com.bangersoul.aivance.core.domain.telemetry.TelemetryEngine
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
 import javax.inject.Singleton
 
 /**
@@ -34,4 +40,11 @@ abstract class AnalyticsModule {
     abstract fun bindTelemetryEngine(
         impl: TelemetryEngineImpl
     ): TelemetryEngine
+
+    /**
+     * Crash backends are optional: an app build with no crash backend installed
+     * still satisfies `Set<CrashSink>` and keeps the local report.
+     */
+    @Multibinds
+    abstract fun crashSinks(): Set<CrashSink>
 }

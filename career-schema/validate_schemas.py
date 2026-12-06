@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """
 AiVance Career Schema Validator
 Validates all JSON Schema files in career-schema/ against Draft 2020-12 conventions.

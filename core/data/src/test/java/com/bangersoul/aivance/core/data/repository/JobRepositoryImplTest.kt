@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package com.bangersoul.aivance.core.data.repository
 
 import com.bangersoul.aivance.core.common.enums.JobSortOrder
@@ -14,6 +18,7 @@ import com.bangersoul.aivance.core.database.model.CompanyEntity
 import com.bangersoul.aivance.core.database.model.JobEntity
 import com.bangersoul.aivance.core.database.model.JobWithDetails
 import com.bangersoul.aivance.core.domain.repository.ProviderRepository
+import com.bangersoul.aivance.core.domain.provider.ProviderHealthRegistry
 import com.bangersoul.aivance.sdk.api.JobProvider
 import com.bangersoul.aivance.sdk.config.ProviderConfiguration
 import com.bangersoul.aivance.sdk.core.ProviderMetadata
@@ -39,6 +44,7 @@ class JobRepositoryImplTest {
     private val normalizer = JobNormalizer()
     private val filterMatcher = JobFilterMatcher()
     private val providerRepository: ProviderRepository = mockk()
+    private val providerHealth = ProviderHealthRegistry()
     private val companyCatalog = CompanyCatalog.fromJson(
         """
         [
@@ -52,7 +58,10 @@ class JobRepositoryImplTest {
     fun setUp() {
         coEvery { jobDao.getJobsWithDetails() } returns kotlinx.coroutines.flow.flowOf(emptyList())
         coEvery { providerRepository.getProviderConfigs() } returns kotlinx.coroutines.flow.flowOf(emptyList())
-        repository = JobRepositoryImpl(jobDao, companyDao, providerRegistry, normalizer, filterMatcher, companyCatalog, providerRepository)
+        repository = JobRepositoryImpl(
+            jobDao, companyDao, providerRegistry, normalizer, filterMatcher,
+            companyCatalog, providerRepository, providerHealth
+        )
     }
 
     @Test
@@ -346,5 +355,59 @@ class JobRepositoryImplTest {
 
         assertTrue(result is Result.Success)
         assertEquals(7L, (result as Result.Success).data)
+    }
+
+    @Test
+    fun `a provider that fails twice is skipped until its cooldown ends`() = runTest {
+        val provider = mockk<JobProvider>()
+        every { provider.metadata } returns ProviderMetadata(
+            id = "dead",
+            name = "Dead",
+            type = ProviderType.JOB,
+            version = "1.0.0",
+            description = "Dead provider",
+            author = "Test"
+        )
+        every { provider.status } returns ProviderStatus.Active
+        coEvery { provider.searchJobs(any(), any(), any()) } returns Result.Failure(
+            com.bangersoul.aivance.core.common.result.ProviderError("dead", message = "network down")
+        )
+        every { providerRegistry.getAllProviders() } returns listOf(provider)
+
+        repeat(2) { repository.searchJobs(JobSearchFilter(query = "android"), JobSortOrder.RELEVANCE) }
+        coVerify(exactly = 2) { provider.searchJobs(any(), any(), any()) }
+
+        val third = repository.searchJobs(JobSearchFilter(query = "android"), JobSortOrder.RELEVANCE)
+
+        assertTrue(third is Result.Failure)
+        assertTrue(
+            "the failure should name the cooldown",
+            (third as Result.Failure).error.message.orEmpty().contains("cooling down")
+        )
+        coVerify(exactly = 2) { provider.searchJobs(any(), any(), any()) }
+    }
+
+    @Test
+    fun `health registry opens the circuit after two failures and closes on success`() {
+        val registry = ProviderHealthRegistry()
+        val t0 = java.time.Instant.parse("2026-01-01T00:00:00Z")
+
+        assertTrue(registry.isAvailable("dead", t0))
+        assertEquals(ProviderHealthRegistry.Health.HEALTHY, registry.status("dead", t0).health)
+
+        registry.recordFailure("dead", t0)
+        assertEquals(ProviderHealthRegistry.Health.DEGRADED, registry.status("dead", t0).health)
+        assertTrue("one failure must not skip the provider", registry.isAvailable("dead", t0))
+
+        registry.recordFailure("dead", t0)
+        assertEquals(ProviderHealthRegistry.Health.DOWN, registry.status("dead", t0).health)
+        assertTrue("circuit must be open inside the cooldown", !registry.isAvailable("dead", t0.plusSeconds(60)))
+        assertTrue(
+            "provider must be retried once the cooldown lapses",
+            registry.isAvailable("dead", t0.plusSeconds(6 * 60))
+        )
+
+        registry.recordSuccess("dead")
+        assertEquals(ProviderHealthRegistry.Health.HEALTHY, registry.status("dead", t0).health)
     }
 }

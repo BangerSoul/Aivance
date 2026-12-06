@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aivance — Project State Report</title>
+<style>
+  :root{
+    --ink:#12151b; --muted:#5b6472; --line:#d9dde4; --accent:#0f6f5c;
+    --soft:#f4f6f8; --warn:#8a5a00; --warnbg:#fdf5e4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9ecef;color:var(--ink);
+    font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .page{width:210mm;min-height:297mm;margin:0 auto;background:#fff;
+    padding:18mm 18mm 16mm;box-shadow:0 2px 14px rgba(0,0,0,.12)}
+  header{border-bottom:2px solid var(--accent);padding-bottom:10px;margin-bottom:16px}
+  h1{font-size:24px;margin:0 0 4px;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:13px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);
+    margin:22px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+  h3{font-size:14px;margin:14px 0 4px}
+  p{margin:0 0 8px}
+  ul{margin:0 0 8px;padding-left:18px}
+  li{margin:2px 0}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0 4px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+    background:var(--soft);padding:1px 4px;border-radius:3px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 4px}
+  .card{border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+  .card b{display:block;font-size:19px;letter-spacing:-.3px}
+  .card span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .ok{color:var(--accent);font-weight:600}
+  .open{background:var(--warnbg);border-left:3px solid var(--warn);padding:8px 12px;border-radius:0 4px 4px 0}
+  .note{font-size:12.5px;color:var(--muted)}
+  footer{margin-top:20px;border-top:1px solid var(--line);padding-top:8px;font-size:11.5px;color:var(--muted)}
+  @page{size:A4;margin:0}
+  @media print{
+    body{background:#fff}
+    .page{width:auto;min-height:0;margin:0;box-shadow:none;padding:16mm}
+    h2{break-after:avoid}
+    table,.cards,.open{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Aivance — Project State Report</h1>
+  <div class="sub">Android AI job &amp; career platform · master @ <code>759021c</code> · 30 Nov 2026</div>
+</header>
+
+<div class="cards">
+  <div class="card"><b>26</b><span>Gradle modules</span></div>
+  <div class="card"><b>52</b><span>commits on master</span></div>
+  <div class="card"><b>51</b><span>CI checks green</span></div>
+  <div class="card"><b>29</b><span>acceptance gates</span></div>
+</div>
+
+<h2>1. What was shipped in this cycle</h2>
+<p>PR <b>#49</b> (<code>feat/hr-outreach-tracking</code> → <code>master</code>) was opened, passed all 51 CI
+checks and was merged as merge commit <code>759021cc</code>. It carries the Phase 0–2 roadmap work in one commit,
+<code>02ce700</code> (100 files, +5,137 / −231).</p>
+
+<table>
+  <tr><th>Phase</th><th>Delivered</th></tr>
+  <tr><td><b>0 — Loop seams</b></td>
+    <td>Application packet (tailored resume, cover letter, ATS report) resolved and stored on apply/submit;
+        job details can prepare the packet; paged job search with load-more de-duplication.</td></tr>
+  <tr><td><b>1 — Apply/track defects</b></td>
+    <td>Saving a job no longer marks it applied; follow-up worker drops the idle/charging gate;
+        <code>nextFollowUpDate</code> survives entity mapping; batched lookups; tracker shows real documents and scores.</td></tr>
+  <tr><td><b>2 — Release hardening</b></td>
+    <td><code>SafeUrlPolicy</code> allow-list for apply links, WebView main-frame navigation and external intents;
+        https-only cloud sync over the existing AES-GCM backup envelope; real data wipe; Cloud backup card in the
+        Privacy Center; loopback-only cleartext network config plus a debug overlay; rewritten
+        <code>DATA_SAFETY_DECLARATION.md</code> with staged rollout; <code>security_scan.py</code> reports blocked
+        hosts instead of false mismatches; gates G27/G28.</td></tr>
+</table>
+
+<h2>2. The product loop today</h2>
+<ul>
+  <li><b>Find</b> — multi-provider job discovery with paging, caching and normalised records.</li>
+  <li><b>Tailor</b> — resume improvement, cover-letter generation and ATS scoring stored as one application packet.</li>
+  <li><b>Apply</b> — in-app browser with URL trust boundary; submission records the packet.</li>
+  <li><b>Track</b> — pipeline with real status, scores and follow-up dates.</li>
+  <li><b>Reach HR</b> — recruiter outreach with 10-per-24h rate limit, reply logging and follow-up clamping.</li>
+  <li><b>Prep</b> — interview practice with STAR + fluency scoring, including voice answers.</li>
+</ul>
+
+<h2>3. Architecture</h2>
+<p>Kotlin 2.4 / AGP 9.3, Jetpack Compose with Material 3, Hilt, Room (versioned migrations), DataStore,
+WorkManager. Clean layering: <code>core/*</code> (domain, data, database, network, designsystem, ai-providers,
+job-providers, enrichment-providers, util, datastore, common) and one <code>feature/*</code> module per surface
+(dashboard, jobs, resume, coverletter, ats, tracker, recruiter, interview, assistant, analytics, profile),
+plus <code>navigation</code>, <code>app</code> and <code>macrobenchmark</code>. Everything is local-first;
+no server component is required.</p>
+
+<h2>4. Quality and verification</h2>
+<table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td>CI on the merged commit</td><td><span class="ok">51 / 51 checks completed successfully</span> (per-module unit-test matrix + APK/bundle build)</td></tr>
+  <tr><td><code>:core:util:testDebugUnitTest</code>, <code>:feature:profile:testDebugUnitTest</code>, <code>:app:compileDebugKotlin</code></td><td><span class="ok">BUILD SUCCESSFUL</span>, 379 tasks up-to-date on <code>759021c</code></td></tr>
+  <tr><td><code>:app:lintRelease</code></td><td>0 errors, 31 warnings, 2 hints</td></tr>
+  <tr><td><code>:app:assembleRelease</code></td><td>4 minified APKs (arm64, armv7, x86, x86_64) — unsigned</td></tr>
+  <tr><td>Acceptance ledger</td><td>29 gates in <code>GATES.md</code>, wired to runnable <code>CHECK:</code> commands</td></tr>
+</table>
+<p class="note">Test corpus: 165 test source files across the module graph; per-module counts come from the CI matrix.</p>
+
+<h2>5. Privacy, security and release posture</h2>
+<ul>
+  <li>Apply links, WebView main-frame navigations and external intents pass through one allow-list: public http(s) only,
+      no <code>script/data/file/content/intent</code>, no credentials in the URL, no private or metadata hosts.</li>
+  <li>Cloud sync refuses anything but https (loopback http excepted) and restores only when the remote copy is strictly newer.</li>
+  <li>Backups: AES-GCM with a Keystore-held key; backup rules exclude the database and keysets.</li>
+  <li>Delete-all data now clears Room tables, preferences and secrets.</li>
+  <li>Release build limits cleartext to <code>localhost</code>/<code>127.0.0.1</code>; the emulator host is debug-only.</li>
+</ul>
+
+<h2>6. Open items</h2>
+<div class="open">
+  <ul>
+    <li><b>Play Console (owner, not code):</b> paste <code>DATA_SAFETY_DECLARATION.md</code> §1–§5 into the data-safety
+        form and drive the staged rollout by §7 (10 % → 50 % → 100 %).</li>
+    <li><b>Certificate pins:</b> eight hosts could not be reached from this network, so their pins are unverified —
+        re-run <code>python3 security_scan.py --trusted-network</code> from a trusted network. Nothing so far shows them wrong.</li>
+    <li><b>Sync endpoint:</b> none is chosen; any WebDAV folder or object-store PUT URL works with no app change.</li>
+    <li><b>Signing:</b> release APKs are unsigned until a keystore is supplied.</li>
+    <li><b>Live E2E:</b> real Apify / Groq / hunter calls and on-device UI were not exercised here (no API keys, no emulator/KVM).</li>
+  </ul>
+</div>
+
+<h2>7. Next phase</h2>
+<p>With the loop closed and release hardened, the natural next step is measurement and polish: instrument the funnel
+(discovery → tailored packet → submission → reply), run a staged-rollout beta on the Play track, and use that data to
+tune scoring and outreach timing rather than adding new surfaces.</p>
+
+<footer>Aivance · report generated from the repository at <code>759021c</code> · figures reflect the checks listed above.</footer>
+
+</div>
+</body>
+</html>

@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+
+// SPDX-FileCopyrightText: 2026 AiVance contributors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 // Negative control for the google-services validator.
 //
 // Runs validate-google-services.mjs against a config expected to be INVALID

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 AiVance contributors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 # Android emulator used by scripts/run_docker_emulator.sh for on-device verification.
 # Image is pinned by digest; bump both the tag and the digest together.
 services:

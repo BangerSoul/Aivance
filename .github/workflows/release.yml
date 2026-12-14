@@ -244,7 +244,7 @@ jobs:
       # The bundle was built in another job, so it has to be fetched before it
       # can be attached to the release.
       - name: Download release bundle
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: aivance-release-aab
           path: release

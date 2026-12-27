@@ -464,6 +464,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         { query: search.query, countryCode: search.countryCode, workplace: search.workplace, type: search.type, minAts: search.minAts, directOnly: search.directOnly, savedOnly: false, savedIdSet: new Set() },
         activeResume,
       ).map((r) => r.job.id);
+      // First time we see this search: seed baseline, no alert.
+      if (!search.lastSeenIds || search.lastSeenIds.length === 0) {
+        return { ...search, lastSeenIds: Array.from(new Set(matches)) };
+      }
       const newIds = matches.filter((id) => !search.lastSeenIds.includes(id));
       totalNew += newIds.length;
       return { ...search, lastSeenIds: Array.from(new Set([...search.lastSeenIds, ...matches])) };

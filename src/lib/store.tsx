@@ -7,6 +7,7 @@ import { fetchLiveJobs, jobsTtlMs, readJobsCache, writeJobsCache, type JobsSnaps
 import { filterJobs } from './engine';
 import * as db from './db';
 import { getSessionUser, onAuthStateChange, signOut as authSignOut } from './auth';
+import { getSupabase } from './supabase';
 import { enqueueMutation, onSyncStatus, scheduleFlush } from './sync';
 import { loadLocalQuota, saveLocalQuota, computeQuotaDisplay, canUseManagedAI, consumeManagedAI } from './entitlements';
 import { registerDeepLinkHandler, handleOAuthCallback } from './auth';
@@ -262,11 +263,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const rec: SavedSearch = { id, createdAt: nowIso(), lastSeenIds: [], ...search };
       const next = { ...s, savedSearches: [rec, ...s.savedSearches] };
       persist(next);
+      void (async () => {
+        const sb = getSupabase(); const user = await getSessionUser();
+        if (sb && user) await sb.from('saved_searches').upsert({
+          id: rec.id, user_id: user.id, query: rec.query, country_code: rec.countryCode,
+          workplace: rec.workplace, type: rec.type, min_ats: rec.minAts, direct_only: rec.directOnly,
+          last_seen_ids: rec.lastSeenIds, updated_at: nowIso(),
+        }, { onConflict: 'id' });
+      })();
       return next;
     }),
     removeSearch: (id) => setState((s) => {
       const next = { ...s, savedSearches: s.savedSearches.filter((x) => x.id !== id) };
       persist(next);
+      void (async () => {
+        const sb = getSupabase(); const user = await getSessionUser();
+        if (sb && user) await sb.from('saved_searches').delete().eq('id', id).eq('user_id', user.id);
+      })();
       return next;
     }),
     addApplication: (app) => {

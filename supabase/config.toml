@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.job-import]
 verify_jwt = true
+
+[functions.check-saved-searches]
+verify_jwt = false

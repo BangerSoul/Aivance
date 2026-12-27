@@ -6,6 +6,7 @@ import { LANGS } from '../lib/i18n';
 import { PROVIDERS, askRemoteAI, isRemoteConfigured, providerInfo } from '../lib/ai';
 import { syncedAgo } from '../lib/liveJobs';
 import { requestNotificationPermission } from '../lib/notifications';
+import { isPushSupported, subscribeToPush, unsubscribeFromPush } from '../lib/push';
 import { Modal } from '../components/ui';
 import AuthModal from '../components/AuthModal';
 import UpgradeModal from '../components/UpgradeModal';
@@ -285,6 +286,24 @@ export default function Settings() {
                 <span />
               </label>
             </div>
+            {isPushSupported() ? (
+              <div className="kv-row">
+                <div>
+                  <div className="small strong">Push alerts (works when closed)</div>
+                  <div className="tiny muted">Subscribe this browser to backend push so saved-search alerts reach you even when AiVance is closed. Requires sign-in and a deployed backend.</div>
+                </div>
+                <div className="row wrap" style={{ gap: 6 }}>
+                  <button className="btn btn-primary btn-sm" onClick={async () => {
+                    const res = await subscribeToPush();
+                    notify(res.ok ? 'Push alerts enabled' : (res.error ?? 'Push subscribe failed'));
+                  }}>Enable push</button>
+                  <button className="btn btn-outline btn-sm" onClick={async () => {
+                    await unsubscribeFromPush();
+                    notify('Push alerts disabled');
+                  }}>Disable</button>
+                </div>
+              </div>
+            ) : null}
             <div className="notice peri mt-12">
               <span className="ms sm">info</span>
               <span>Inbox OAuth and inbox scanning need a backend service and are not connected here. Use the Android share target or the browser extension to save a job as Applied, or use Confirm Apply on a job. Live job feeds refresh from the Jobs page.</span>

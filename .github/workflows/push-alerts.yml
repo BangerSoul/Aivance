@@ -1,0 +1,20 @@
+name: Push Alerts
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger saved-search push check
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+        run: |
+          curl -sS -X POST "$SUPABASE_URL/functions/v1/check-saved-searches" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $PUSH_CRON_SECRET" \
+            -d '{}'

@@ -94,6 +94,20 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'AiVance', body: event.data ? event.data.text() : '' }; }
+  const title = data.title || 'AiVance';
+  const options = {
+    body: data.body || 'New update available',
+    icon: './icons/icon-192.png',
+    badge: './icons/favicon-32.png',
+    data: { path: data.path || './#/jobs' },
+    tag: data.tag || 'aivance-push',
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const path = (event.notification.data && event.notification.data.path) ? event.notification.data.path : './#/pipeline';

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Logo';
 import { useStore } from '../lib/store';
+import { IS_FOSS } from '../lib/edition';
+import { isNativeApp } from '../lib/notifications';
 import { LANGS, t, type NavKey } from '../lib/i18n';
 import { COUNTRIES } from '../data/seed';
 
@@ -28,7 +30,17 @@ const FOOT_NAV: NavDef[] = [
 
 
 export default function Layout() {
-  const { state, updateSettings, toast, notify, jobs } = useStore();
+  const { state, updateSettings, toast, notify, jobs, syncStatus } = useStore();
+  const brandSub = isNativeApp()
+    ? (IS_FOSS ? 'Career • Android FOSS' : 'Career • Android')
+    : (IS_FOSS ? 'Career • FOSS' : 'Career Companion');
+  const syncLabel: Record<typeof syncStatus, string | null> = {
+    guest: null,
+    saving: 'Saving…',
+    synced: 'All changes saved',
+    offline: 'Offline',
+    error: 'Sync retry pending',
+  };
   const location = useLocation();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -45,7 +57,7 @@ export default function Layout() {
     '/jobs': ['Job Search & Filters', 'Live roles from real job boards • Live ATS match scoring'],
     '/assistant': [t(lang, 'assistant'), 'Context-aware AI partner wired to your resume, pipeline, and target roles'],
     '/resume': ['Resume & ATS Optimizer', 'Live keyword matching, version deck, and structured resume editor'],
-    '/pipeline': ['Universal Pipeline', 'Track every application across Discovery, Applied, Screening, Interview, and Offer'],
+    '/pipeline': ['Applications', 'Track every application across Discovery, Applied, Screening, Interview, and Offer'],
     '/roadmap': ['AI Career Roadmap', 'Personalized skill progression & project milestones'],
     '/interview': ['AI Interview Coach', 'Voice & written mock practice tailored to your target role'],
     '/cover-letter': ['Cover Letter Generator', 'Role-tailored letter with AiVance letterhead'],
@@ -57,13 +69,13 @@ export default function Layout() {
       ? ['Job Detail', 'Role, apply kit, and interview prep']
       : path.startsWith('/company/')
         ? ['Company & Outreach', 'Live roles, source details and outreach notes']
-        : ['Career HQ', `Welcome back, ${state.profile.name} • ${state.profile.targetRole}`]);
+        : ['Today\'s Focus', state.profile.name ? `Welcome back, ${state.profile.name} • ${state.profile.targetRole || 'Career Companion'}` : 'Your global career companion']);
 
   return (
     <div className="app">
       <aside className="sidebar">
         <Link to="/" className="brand" aria-label="AiVance home">
-          <Brand sub="Career OS • Web" />
+          <Brand sub={brandSub} />
         </Link>
         <nav className="nav-group" aria-label="Main">
           {MAIN_NAV.map((n) => (
@@ -103,6 +115,11 @@ export default function Layout() {
             <p>{sub}</p>
           </div>
           <div className="topbar-actions">
+            {syncLabel[syncStatus] ? (
+              <span className={`chip sm hide-mobile ${syncStatus === 'error' ? 'warn' : syncStatus === 'synced' ? 'emerald' : 'outline'}`}>
+                {syncLabel[syncStatus]}
+              </span>
+            ) : null}
             {path === '/' ? (
               <>
                 <Link to="/jobs" className="btn btn-outline btn-sm hide-mobile">
@@ -167,7 +184,7 @@ export default function Layout() {
         <div className="mobile-menu" onClick={() => setSheetOpen(false)} role="presentation">
           <div className="mobile-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ padding: '0 4px 8px' }}>
-              <Brand sub="Career OS" />
+              <Brand sub={brandSub} />
               <button className="icon-btn" aria-label="Close menu" onClick={() => setSheetOpen(false)}>
                 <span className="ms">close</span>
               </button>

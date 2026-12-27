@@ -1,0 +1,30 @@
+name: Feature Request
+description: Suggest an improvement or new capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What user problem does this solve across careers or workflows?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the experience you would like to see.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Area
+      options:
+        - Onboarding & Profile
+        - Jobs & Smart Importer
+        - Resume & Cover Letters
+        - Applications & Reminders
+        - Interview Coach
+        - Cloud Sync & Auth
+        - Android / Extension

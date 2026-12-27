@@ -1,4 +1,7 @@
 import type { Company, EmploymentType, Job, Settings, Workplace } from '../types';
+import { normalizeJobUrl } from './capture';
+
+export { normalizeJobUrl };
 
 export interface SourceResult {
   id: string;
@@ -18,10 +21,6 @@ export interface JobsSnapshot {
 
 const MAX_DESCRIPTION = 6000;
 const REQUEST_TIMEOUT_MS = 20000;
-const JOBS_CACHE_KEY = 'aivance.jobs.v1';
-
-// Universal: include all roles across industries.
-const isMobileRole = (_title: string) => true;
 
 async function fetchJson<T>(url: string): Promise<T> {
   const controller = new AbortController();
@@ -92,8 +91,8 @@ function summarize(text: string, fallback: string, title: string): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (!clean) return fallback;
   const blocks = text.split(/\n+/).map((p) => p.replace(/\s+/g, ' ').trim()).filter((p) => p.length > 30);
-  const roleWords = Array.from(new Set(title.toLowerCase().match(/\b(android|ios|mobile|kotlin|flutter|native|engineer|developer)\b/g) ?? []));
-  const intent = /(you will|you’ll|you'll|we are looking|we’re looking|we're looking|we are seeking|the role|this role|responsible for|join|build|develop|ship)/i;
+  const roleWords = Array.from(new Set(title.toLowerCase().match(/[a-z]{4,}/g) ?? []));
+  const intent = /(you will|you’ll|you'll|we are looking|we’re looking|we're looking|we are seeking|the role|this role|responsible for|join|manage|lead|support|build)/i;
   const pick = blocks.find((p) => intent.test(p) && (roleWords.length === 0 || roleWords.some((w) => p.toLowerCase().includes(w))));
   const source = pick ?? blocks[0] ?? clean;
   const sentences = source.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
@@ -312,6 +311,7 @@ interface GhJob {
   id: number;
   title: string;
   absolute_url: string;
+  content?: string;
   location?: { name?: string };
   company_name?: string;
   first_published?: string | null;
@@ -331,16 +331,9 @@ const GREENHOUSE_BOARDS = [
 
 async function fetchGreenhouse(): Promise<Job[]> {
   const boards = await Promise.allSettled(GREENHOUSE_BOARDS.map(async (board) => {
-    const data = await fetchJson<{ jobs?: GhJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs?content=false`);
-    const matches = (data.jobs ?? []).filter((j) => isMobileRole(j.title));
-    return mapLimit(matches, 5, async (j) => {
-      let description = '';
-      try {
-        const detail = await fetchJson<{ content?: string }>(`https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs/${j.id}?questions=false`);
-        description = htmlToText(detail.content ?? '');
-      } catch {
-        /* keep the listing even when the full description cannot be loaded */
-      }
+    // Request content=true once per board instead of N+1 detail calls per posting.
+    const data = await fetchJson<{ jobs?: GhJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs?content=true`);
+    return (data.jobs ?? []).map((j) => {
       const location = j.location?.name ?? '';
       return buildJob({
         id: `gh-${board.token}-${j.id}`,
@@ -354,7 +347,7 @@ async function fetchGreenhouse(): Promise<Job[]> {
         workplace: workplaceFrom(location),
         type: typeFromTitle(j.title),
         postedAt: j.first_published ?? j.updated_at,
-        description,
+        description: htmlToText(j.content ?? ''),
       });
     });
   }));
@@ -380,7 +373,7 @@ const LEVER_BOARDS = [{ token: 'safe', name: 'Safe Security' }];
 async function fetchLever(): Promise<Job[]> {
   const boards = await Promise.allSettled(LEVER_BOARDS.map(async (board) => {
     const postings = await fetchJson<LeverPosting[]>(`https://api.lever.co/v0/postings/${board.token}?mode=json`);
-    return postings.filter((p) => isMobileRole(p.text)).map((p) => {
+    return postings.map((p) => {
       const location = p.categories?.location ?? p.categories?.allLocations?.join('; ') ?? '';
       const html = [
         p.description ?? '',
@@ -440,8 +433,7 @@ async function fetchSmartRecruiters(): Promise<Job[]> {
     const rest = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) =>
       fetchJson<{ content?: SrPosting[] }>(`${base}?limit=100&offset=${(i + 1) * 100}`)));
     const all = [first, ...rest].flatMap((p) => p.content ?? []);
-    const matches = all.filter((p) => isMobileRole(p.name));
-    return mapLimit(matches, 5, async (p) => {
+    return mapLimit(all, 5, async (p) => {
       let detail: SrDetail | null = null;
       try {
         detail = await fetchJson<SrDetail>(`${base}/${p.id}`);
@@ -502,13 +494,15 @@ interface JobicyJob {
 const JOBICY_TAGS = ['marketing', 'business', 'design', 'finance', 'customer-support', 'hr', 'healthcare', 'data-science', 'dev', 'management'];
 
 async function fetchJobicy(): Promise<Job[]> {
-  const pages = await Promise.all(JOBICY_TAGS.map((tag) =>
+  const settled = await Promise.allSettled(JOBICY_TAGS.map((tag) =>
     fetchJson<{ jobs?: JobicyJob[] }>(`https://jobicy.com/api/v2/remote-jobs?count=50&tag=${tag}`)));
+  if (settled.every((r) => r.status === 'rejected')) throw new Error('Jobicy unreachable');
   const seen = new Set<number>();
   const jobs: Job[] = [];
-  for (const page of pages) {
-    for (const j of page.jobs ?? []) {
-      if (seen.has(j.id) || !isMobileRole(j.jobTitle)) continue;
+  for (const res of settled) {
+    if (res.status !== 'fulfilled') continue;
+    for (const j of res.value.jobs ?? []) {
+      if (seen.has(j.id)) continue;
       seen.add(j.id);
       const description = htmlToText(j.jobDescription ?? '');
       const salary = formatSalary(j.annualSalaryMin, j.annualSalaryMax, j.salaryCurrency, j.salaryPeriod);
@@ -613,57 +607,25 @@ export async function fetchLiveJobs(): Promise<JobsSnapshot> {
     }
   });
   if (sources.every((s) => !s.ok)) throw new Error('All job sources failed');
-  // Dedup by normalized apply URL, then (company + title)
-  const seen = new Set<string>();
-  const jobs: Job[] = [];
+  // Deduplicate by canonical apply URL, then (company + title); prefer Direct sources on collision.
+  const byKey = new Map<string, Job>();
   for (const j of all) {
     const key = normalizeJobUrl(j.applyUrl) || `${j.company.toLowerCase()}::${j.title.toLowerCase()}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    jobs.push(j);
+    const prev = byKey.get(key);
+    if (!prev || (prev.sourceType !== 'Direct' && j.sourceType === 'Direct')) {
+      byKey.set(key, j);
+    }
   }
-  return { fetchedAt: Date.now(), jobs, sources };
-}
-
-export function normalizeJobUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gh_src','ref','source'].forEach((p) => u.searchParams.delete(p));
-    return u.toString().toLowerCase();
-  } catch {
-    return url.toLowerCase();
-  }
+  return { fetchedAt: Date.now(), jobs: Array.from(byKey.values()), sources };
 }
 
 export function freshnessLabel(postedAt: string): string {
-  const days = Math.floor((Date.now() - Date.parse(postedAt)) / 86400000);
+  const days = daysAgo(postedAt);
   if (days <= 0) return 'Today';
   if (days === 1) return '1d ago';
   if (days < 7) return `${days}d ago`;
   if (days < 14) return 'This week';
   return `${Math.floor(days / 7)}w ago`;
-}
-
-export function readJobsCache(): JobsSnapshot | null {
-  if (typeof localStorage === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(JOBS_CACHE_KEY);
-    if (!raw) return null;
-    const snapshot = JSON.parse(raw) as Partial<JobsSnapshot>;
-    if (typeof snapshot.fetchedAt !== 'number' || !Array.isArray(snapshot.jobs) || !Array.isArray(snapshot.sources)) return null;
-    return { fetchedAt: snapshot.fetchedAt, jobs: snapshot.jobs, sources: snapshot.sources };
-  } catch {
-    return null;
-  }
-}
-
-export function writeJobsCache(snapshot: JobsSnapshot): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(JOBS_CACHE_KEY, JSON.stringify(snapshot));
-  } catch {
-    /* storage full or unavailable: keep the snapshot in memory */
-  }
 }
 
 export function jobsTtlMs(mode: Settings['portalSync']): number {
@@ -696,7 +658,7 @@ export function companyFromJobs(jobs: Job[], companyId: string): Company | undef
     id: companyId,
     name: list[0].company,
     hq: places.slice(0, 2).join(' • ') + (places.length > 2 ? ` +${places.length - 2} more` : ''),
-    about: `${list[0].company} has ${list.length} live mobile role${list.length === 1 ? '' : 's'} listed through ${sources.join(', ')}.`,
+    about: `${list[0].company} has ${list.length} live role${list.length === 1 ? '' : 's'} listed through ${sources.join(', ')}.`,
     sources,
     sourceType: list.some((j) => j.sourceType === 'Direct') ? 'Direct' : 'Portal',
   };

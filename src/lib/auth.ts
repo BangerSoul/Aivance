@@ -1,7 +1,7 @@
-import { getSupabase } from './supabase';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { App as CapApp } from '@capacitor/app';
+import { getSupabase } from './supabase';
 import { IS_FOSS } from './edition';
 
 export interface AuthUser {
@@ -9,43 +9,44 @@ export interface AuthUser {
   email: string;
 }
 
+function authRedirectUrl(): string {
+  if (Capacitor.isNativePlatform()) {
+    const scheme = IS_FOSS ? 'com.aivance.careeros.foss' : 'com.aivance.careeros';
+    return `${scheme}://auth/callback`;
+  }
+  // Avoid `#/auth/callback` so OAuth `?code=` or `#access_token=` fragments don't collide with HashRouter.
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 export async function getSessionUser(): Promise<AuthUser | null> {
   const sb = getSupabase();
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
   const u = data.session?.user;
-  if (!u || !u.email) return null;
-  return { id: u.id, email: u.email };
+  return u?.email ? { id: u.id, email: u.email } : null;
 }
 
 export async function signInWithGoogle(): Promise<{ error?: string }> {
   const sb = getSupabase();
   if (!sb) return { error: 'Cloud not configured' };
-  const scheme = IS_FOSS ? 'com.aivance.careeros.foss' : 'com.aivance.careeros';
-  const redirectTo = Capacitor.isNativePlatform()
-    ? `${scheme}://auth/callback`
-    : `${window.location.origin}${window.location.pathname}#/auth/callback`;
+  const isNative = Capacitor.isNativePlatform();
   const { data, error } = await sb.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: Capacitor.isNativePlatform() },
+    options: { redirectTo: authRedirectUrl(), skipBrowserRedirect: isNative },
   });
   if (error) return { error: error.message };
-  if (Capacitor.isNativePlatform() && data?.url) {
-    await Browser.open({ url: data.url });
-  }
+  if (isNative && data?.url) await Browser.open({ url: data.url });
   return {};
 }
 
 export async function sendMagicLink(email: string): Promise<{ error?: string }> {
   const sb = getSupabase();
   if (!sb) return { error: 'Cloud not configured' };
-  const scheme = IS_FOSS ? 'com.aivance.careeros.foss' : 'com.aivance.careeros';
-  const redirectTo = Capacitor.isNativePlatform()
-    ? `${scheme}://auth/callback`
-    : `${window.location.origin}${window.location.pathname}#/auth/callback`;
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } });
-  if (error) return { error: error.message };
-  return {};
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: authRedirectUrl() },
+  });
+  return error ? { error: error.message } : {};
 }
 
 export async function verifyOtp(email: string, token: string): Promise<{ error?: string; user?: AuthUser }> {
@@ -54,8 +55,7 @@ export async function verifyOtp(email: string, token: string): Promise<{ error?:
   const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
   if (error) return { error: error.message };
   const u = data.user;
-  if (!u || !u.email) return { error: 'No user returned' };
-  return { user: { id: u.id, email: u.email } };
+  return u?.email ? { user: { id: u.id, email: u.email } } : { error: 'No user returned' };
 }
 
 export async function signOut(): Promise<void> {
@@ -68,7 +68,7 @@ export function onAuthStateChange(cb: (user: AuthUser | null) => void): () => vo
   if (!sb) return () => {};
   const { data } = sb.auth.onAuthStateChange((_event, session) => {
     const u = session?.user;
-    cb(u && u.email ? { id: u.id, email: u.email } : null);
+    cb(u?.email ? { id: u.id, email: u.email } : null);
   });
   return () => data.subscription.unsubscribe();
 }
@@ -76,21 +76,29 @@ export function onAuthStateChange(cb: (user: AuthUser | null) => void): () => vo
 export async function handleOAuthCallback(url: string): Promise<void> {
   const sb = getSupabase();
   if (!sb) return;
-  // Supabase handles code exchange via detectSessionInUrl on web; on native, exchange manually.
   try {
-    const u = new URL(url);
-    const code = u.searchParams.get('code');
+    const code = new URL(url).searchParams.get('code');
     if (code) await sb.auth.exchangeCodeForSession(code);
   } catch {
-    /* noop */
+    /* ignore malformed deep links */
   }
 }
 
-// Register native deep-link handler
-export function registerDeepLinkHandler(cb: (url: string) => void): void {
-  if (!Capacitor.isNativePlatform()) return;
+export function registerDeepLinkHandler(cb: (url: string) => void): () => void {
+  if (!Capacitor.isNativePlatform()) return () => {};
+  let disposed = false;
+  let removeFn: (() => Promise<void>) | undefined;
   CapApp.addListener('appUrlOpen', (e) => {
-    cb(e.url);
     void handleOAuthCallback(e.url);
-  });
+    cb(e.url);
+  })
+    .then((handle) => {
+      if (disposed) void handle.remove();
+      else removeFn = () => handle.remove();
+    })
+    .catch(() => { /* optional on non-Android platforms */ });
+  return () => {
+    disposed = true;
+    if (removeFn) void removeFn();
+  };
 }

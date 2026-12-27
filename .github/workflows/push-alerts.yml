@@ -14,7 +14,11 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
         run: |
-          curl -sS -X POST "$SUPABASE_URL/functions/v1/check-saved-searches" \
+          if [ -z "$SUPABASE_URL" ] || [ -z "$PUSH_CRON_SECRET" ]; then
+            echo "Missing SUPABASE_URL or PUSH_CRON_SECRET secret" >&2
+            exit 1
+          fi
+          curl --fail-with-body -sS -X POST "$SUPABASE_URL/functions/v1/check-saved-searches" \
             -H "Content-Type: application/json" \
             -H "x-cron-secret: $PUSH_CRON_SECRET" \
             -d '{}'

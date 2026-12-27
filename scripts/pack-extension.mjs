@@ -1,17 +1,12 @@
-import { createWriteStream, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { createReadStream } from 'node:fs';
-import archiver from 'archiver';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-// fallback: use zip command if archiver missing
-import { execSync } from 'node:child_process';
+const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
+const outDir = resolve('dist-extension');
+const outFile = resolve(outDir, `aivance-extension-v${pkg.version}.zip`);
 
-const out = 'dist-extension/aivance-extension-v2.0.0.zip';
-try {
-  execSync('mkdir -p dist-extension', { stdio: 'inherit' });
-  execSync(`cd extension && zip -r ../${out} .`, { stdio: 'inherit' });
-  console.log('Created', out);
-} catch (e) {
-  console.error('zip failed', e.message);
-  process.exit(1);
-}
+mkdirSync(outDir, { recursive: true });
+rmSync(outFile, { force: true });
+execFileSync('zip', ['-r', outFile, '.'], { cwd: resolve('extension'), stdio: 'inherit' });
+console.log('Created', outFile);

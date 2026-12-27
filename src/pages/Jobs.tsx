@@ -2,49 +2,24 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { COUNTRIES, countryByCode } from '../data/seed';
-import { filterJobs, matchForJob, jobText, optimizeSummary } from '../lib/engine';
-import { askManagedAI } from '../lib/ai';
+import { filterJobs, matchForJob } from '../lib/engine';
 import { requestNotificationPermission } from '../lib/notifications';
-import { daysAgo, syncedAgo } from '../lib/liveJobs';
+import { freshnessLabel, syncedAgo } from '../lib/liveJobs';
 import type { Job } from '../types';
 
 export default function Jobs() {
   const {
     state, activeResume, toggleSaved, updateSettings, notify,
     jobs, jobById, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs,
-    saveSearch, removeSearch, addResume, setActiveResume, canUseManagedAI, consumeManagedAI,
+    saveSearch, removeSearch, tailorResumeForJob,
   } = useStore();
   const [tailoringId, setTailoringId] = useState<string | null>(null);
 
   const tailorForJob = async (job: Job) => {
     setTailoringId(job.id);
-    const jd = jobText(job);
-    const match = matchForJob(activeResume, job);
-    let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
-    const appKey = `${job.id}::tailor`;
-    if (canUseManagedAI(appKey)) {
-      const managed = await askManagedAI(
-        'resume_summary',
-        'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
-        `Rewrite this resume summary for the role "${job.title}" at ${job.company}.\nCurrent summary: ${activeResume.summary}\nJob description: ${jd}\nInclude missing keywords: ${match.missing.join(', ') || 'none'}.\nCandidate: ${state.profile.experienceYears}+ years, skills: ${activeResume.skills.join(', ')}.`,
-        appKey,
-      );
-      if (managed.text) {
-        summary = managed.text;
-        consumeManagedAI(appKey);
-      }
-    }
-    const id = addResume({
-      name: `${job.company.split(' ')[0]} — Tailored`,
-      role: job.title,
-      summary,
-      skills: Array.from(new Set([...activeResume.skills, ...match.missing])),
-      experience: activeResume.experience.map((e) => ({ ...e, bullets: [...e.bullets] })),
-      education: activeResume.education,
-    });
-    setActiveResume(id);
+    const result = await tailorResumeForJob(job);
     setTailoringId(null);
-    notify(`Tailored resume created for ${job.title}`);
+    notify(result.usedManagedAI ? `AI-tailored resume created for ${job.title}` : `Tailored resume created for ${job.title}`);
   };
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -274,7 +249,7 @@ export default function Jobs() {
           </div>
         ) : null}
         {jobsError ? <div className="notice warn mt-12"><span className="ms sm">info</span><span>{jobsError}</span></div> : null}
-        <p className="tiny muted mt-8">Roles are fetched directly from public company career boards (Greenhouse, Lever, SmartRecruiters) and the Jobicy remote job API. Apply links open the original posting.</p>
+        <p className="tiny muted mt-8">Roles are fetched directly from public company career boards (Greenhouse, Lever, SmartRecruiters) and remote job APIs (Jobicy, Remotive, Arbeitnow). Apply links open the original posting.</p>
       </section>
 
       <div>
@@ -286,7 +261,7 @@ export default function Jobs() {
           <div className="card empty">
             <span className="ms">sync</span>
             <b>Syncing live job sources…</b>
-            <span className="small">Fetching current mobile roles from Greenhouse, Lever, SmartRecruiters and Jobicy.</span>
+            <span className="small">Fetching live roles across industries from Greenhouse, Lever, SmartRecruiters, Jobicy, Remotive, and Arbeitnow.</span>
           </div>
         ) : jobsError && !jobs.length ? (
           <div className="card empty">
@@ -323,7 +298,7 @@ export default function Jobs() {
                 <div className="meta">
                   <span className="tag emerald"><span className="dot" style={{ background: 'var(--on-emerald)' }} /> Live</span>
                   <span className="tag peri">{job.sourceType} • {job.source}</span>
-                  <span className="tiny muted mono">ID #{job.reqId} • {daysAgo(job.postedAt)}d ago</span>
+                  <span className="tiny muted mono">ID #{job.reqId} • {freshnessLabel(job.postedAt)}</span>
                 </div>
                 <div className="job-foot">
                   <span className="row" style={{ gap: 6 }}>

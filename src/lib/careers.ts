@@ -53,17 +53,6 @@ export const UNIVERSAL_SKILLS: string[] = [
   'Communication', 'Leadership', 'Problem Solving', 'Project Management', 'Data Analysis', 'Presentation', 'Negotiation',
 ];
 
-export const FIELD_ACTION_VERBS: Record<CareerField, string[]> = {
-  business: ['Led', 'Optimized', 'Streamlined', 'Directed', 'Scaled', 'Delivered'],
-  healthcare: ['Administered', 'Monitored', 'Coordinated', 'Assessed', 'Supported', 'Documented'],
-  marketing: ['Launched', 'Grew', 'Increased', 'Drove', 'Optimized', 'Engaged'],
-  finance: ['Analyzed', 'Reconciled', 'Forecasted', 'Audited', 'Reduced', 'Managed'],
-  design: ['Designed', 'Created', 'Prototyped', 'Iterated', 'Delivered', 'Crafted'],
-  tech: ['Built', 'Developed', 'Deployed', 'Optimized', 'Automated', 'Architected'],
-  education: ['Taught', 'Mentored', 'Designed', 'Evaluated', 'Facilitated', 'Researched'],
-  hospitality: ['Managed', 'Served', 'Resolved', 'Coordinated', 'Trained', 'Improved'],
-};
-
 export const FIELD_INTERVIEW_PROMPTS: Record<CareerField, { core: string[]; behavioral: string[]; cases: string[] }> = {
   business: {
     core: ['Walk me through how you prioritize competing projects.', 'How do you measure success for an operations initiative?'],

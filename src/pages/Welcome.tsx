@@ -8,9 +8,9 @@ import { CAREER_FIELDS, FIELD_ROLE_PRESETS } from '../lib/careers';
 import { PROVIDERS, providerInfo } from '../lib/ai';
 import type { AIProvider, CareerField } from '../types';
 
-const TRACKS: Array<{ id: CareerField; label: string; desc: string }> = CAREER_FIELDS.map((f) => ({ id: f.id, label: f.label, desc: '' }));
+const TRACKS: Array<{ id: CareerField; label: string; desc: string }> = CAREER_FIELDS;
 
-const STEPS = ['1. Region & Language', '2. Target Profile', '3. AI Engine'];
+const STEPS = ['1. Region & Language', '2. Target Profile', '3. Ready'];
 
 export default function Welcome() {
   const { state, updateProfile, updateSettings, notify } = useStore();
@@ -73,7 +73,7 @@ export default function Welcome() {
   return (
     <div className="welcome-wrap">
       <header className="welcome-top">
-        <Brand sub="Career OS • Web" />
+        <Brand sub="Career Companion" />
         <div className="row">
           <label className="chip outline" style={{ gap: 4 }}>
             <span className="ms sm">translate</span>
@@ -86,7 +86,7 @@ export default function Welcome() {
               {LANGS.map((l) => <option key={l.code} value={l.code} style={{ background: '#1a1c20' }}>{l.label}</option>)}
             </select>
           </label>
-          <button className="btn btn-outline btn-sm" onClick={() => finish(true)}>Skip to Career HQ</button>
+          <button className="btn btn-outline btn-sm" onClick={() => finish(true)}>Skip for now</button>
         </div>
       </header>
 
@@ -97,7 +97,7 @@ export default function Welcome() {
               <span className="tag mint"><span className="dot" /> FIRST-RUN SETUP</span>
               <span className="mono small" style={{ color: 'var(--on-teal)' }}>v{APP_VERSION} • Web</span>
             </div>
-            <h2>Your AI Career OS, ready in 30 seconds.</h2>
+            <h2>Your Career Companion, ready in 30 seconds.</h2>
             <p>Tailor every resume to the exact JD, rehearse answers out loud, and track every recruiter conversation in one calm workspace.</p>
           </div>
 
@@ -179,11 +179,11 @@ export default function Welcome() {
                 <div className="form-grid mt-16">
                   <label>
                     <span className="field-label">Your Name</span>
-                    <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aarav Mehta" />
+                    <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Maya Patel" />
                   </label>
                   <label>
                     <span className="field-label">Target Role</span>
-                    <input className="field" value={targetRole} onChange={(e) => setTargetRole(e.target.value)} placeholder="e.g. Staff Android Engineer" />
+                    <input className="field" value={targetRole} onChange={(e) => setTargetRole(e.target.value)} placeholder="e.g. Marketing Associate" />
                   </label>
                 </div>
                 <div className="mt-16">
@@ -199,7 +199,7 @@ export default function Welcome() {
                 </div>
                 <label className="mt-16" style={{ display: 'block' }}>
                   <span className="field-label">Core Skills</span>
-                  <input className="field" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Kotlin, Jetpack Compose, Room, CI/CD" />
+                  <input className="field" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Communication, Excel, Project Management" />
                 </label>
                 <div className="row between mt-24">
                   <button className="btn btn-outline" onClick={() => setStep(0)}>Back</button>
@@ -210,50 +210,53 @@ export default function Welcome() {
 
             {step === 2 ? (
               <>
-                <h3>Choose your AI engine</h3>
-                <p className="muted small">Keys stay in your browser’s local storage. You can also run with our built-in local engine.</p>
-                <div className="stack-sm mt-16">
-                  {PROVIDERS.map((p) => (
-                    <button key={p.id} className={`track-tile ${provider === p.id ? 'active' : ''}`} onClick={() => setProvider(p.id)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                      <span>
-                        <b style={{ display: 'block' }}>{p.label}</b>
-                        <span>{p.hint}</span>
-                      </span>
-                      {provider === p.id ? <span className="ms sm">check_circle</span> : null}
-                    </button>
-                  ))}
-                </div>
-                {info.needsKey ? (
-                  <div className="form-grid mt-16">
-                    <label>
-                      <span className="field-label">API Key (stored locally)</span>
-                      <input className="field" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste your API key" autoComplete="off" />
-                    </label>
-                    <label>
-                      <span className="field-label">Model</span>
-                      <input className="field" value={model} onChange={(e) => setModel(e.target.value)} placeholder={info.model} />
-                    </label>
-                  </div>
-                ) : null}
-                {provider === 'ollama' ? (
-                  <div className="form-grid mt-16">
-                    <label>
-                      <span className="field-label">Base Endpoint</span>
-                      <input className="field" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={info.baseUrl} />
-                    </label>
-                    <label>
-                      <span className="field-label">Fallback Model</span>
-                      <input className="field" value={model} onChange={(e) => setModel(e.target.value)} placeholder={info.model} />
-                    </label>
-                  </div>
-                ) : null}
+                <h3>You’re ready to go</h3>
+                <p className="muted small">AiVance works right out of the box with no setup or API keys required.</p>
                 <div className="notice mt-16">
                   <span className="ms sm">shield</span>
-                  <span>No key? Keep the built-in local engine. Every feature still works offline with on-device matching and drafting.</span>
+                  <span>Resume matching, drafting, and interview prep all work immediately. Sign in anytime from Settings to sync across phone and laptop.</span>
                 </div>
+                <details className="mt-16">
+                  <summary className="small strong" style={{ cursor: 'pointer' }}>Advanced: use a custom AI provider key</summary>
+                  <div className="stack-sm mt-12">
+                    {PROVIDERS.map((p) => (
+                      <button key={p.id} className={`track-tile ${provider === p.id ? 'active' : ''}`} onClick={() => setProvider(p.id)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                        <span>
+                          <b style={{ display: 'block' }}>{p.label}</b>
+                          <span>{p.hint}</span>
+                        </span>
+                        {provider === p.id ? <span className="ms sm">check_circle</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                  {info.needsKey ? (
+                    <div className="form-grid mt-12">
+                      <label>
+                        <span className="field-label">API Key (stored locally)</span>
+                        <input className="field" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste your API key" autoComplete="off" />
+                      </label>
+                      <label>
+                        <span className="field-label">Model</span>
+                        <input className="field" value={model} onChange={(e) => setModel(e.target.value)} placeholder={info.model} />
+                      </label>
+                    </div>
+                  ) : null}
+                  {provider === 'ollama' ? (
+                    <div className="form-grid mt-12">
+                      <label>
+                        <span className="field-label">Base Endpoint</span>
+                        <input className="field" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={info.baseUrl} />
+                      </label>
+                      <label>
+                        <span className="field-label">Fallback Model</span>
+                        <input className="field" value={model} onChange={(e) => setModel(e.target.value)} placeholder={info.model} />
+                      </label>
+                    </div>
+                  ) : null}
+                </details>
                 <div className="row between mt-24">
                   <button className="btn btn-outline" onClick={() => setStep(1)}>Back</button>
-                  <button className="btn btn-primary btn-lg" onClick={() => finish(false)}>Launch Career HQ <span className="ms">arrow_forward</span></button>
+                  <button className="btn btn-primary btn-lg" onClick={() => finish(false)}>Get Started <span className="ms">arrow_forward</span></button>
                 </div>
               </>
             ) : null}

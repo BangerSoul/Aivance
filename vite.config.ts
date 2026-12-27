@@ -24,7 +24,7 @@ function serviceWorkerSource(files: string[], version: string): string {
 const VERSION = ${JSON.stringify(version)};
 const CACHE = 'aivance-' + VERSION;
 const FILES = ${JSON.stringify(files)};
-const FEED_HOSTS = ['boards-api.greenhouse.io', 'api.lever.co', 'api.smartrecruiters.com', 'jobicy.com'];
+const FEED_HOSTS = ['boards-api.greenhouse.io', 'api.lever.co', 'api.smartrecruiters.com', 'jobicy.com', 'remotive.com', 'www.arbeitnow.com'];
 const scope = self.registration.scope;
 const indexUrl = new URL('./index.html', scope).href;
 const precache = FILES.map((file) => new URL(file, scope).href);

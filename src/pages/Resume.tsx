@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { analyzeMatch, jobText, optimizeResumeWithKeywords, optimizeSummary } from '../lib/engine';
 import { askRemoteAI, isRemoteConfigured, askManagedAI } from '../lib/ai';
+import { IS_PRO } from '../lib/edition';
+import { UNLIMITED_LIMIT } from '../lib/entitlements';
 import { importResumeFile } from '../lib/resumeImport';
 import { printResume } from '../components/ui';
 import AuthModal from '../components/AuthModal';
@@ -12,7 +14,7 @@ import type { ResumeVersion } from '../types';
 type Tab = 'ats' | 'versions' | 'editor';
 
 export default function Resume() {
-  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, quota, canUseManagedAI, consumeManagedAI, authUser } = useStore();
+  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, quota, refreshQuota, authUser } = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('ats');
   const [jobId, setJobId] = useState('');
@@ -105,7 +107,7 @@ export default function Resume() {
     let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
     let note = 'Summary optimized with local engine';
     const appKey = `${job.id}::summary`;
-    if (canUseManagedAI(appKey)) {
+    if (IS_PRO) {
       const managed = await askManagedAI(
         'resume_summary',
         'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
@@ -114,18 +116,16 @@ export default function Resume() {
       );
       if (managed.text) {
         summary = managed.text;
-        consumeManagedAI(appKey);
+        refreshQuota();
         note = 'Summary optimized with managed AI';
       } else if (managed.error === 'QUOTA_EXCEEDED') {
         note = 'Free quota reached — using local engine';
         setUpgradeOpen(true);
-      } else if (managed.error === 'HTTP 401' || managed.error === 'Cloud not configured') {
-        if (!authUser) setAuthOpen(true);
+      } else if (managed.error === 'AUTH_REQUIRED' && !authUser) {
+        setAuthOpen(true);
       }
-    } else {
-      setUpgradeOpen(true);
     }
-    if (isRemoteConfigured(state.settings) && note === 'Summary optimized with local engine') {
+    if (note === 'Summary optimized with local engine' && isRemoteConfigured(state.settings)) {
       const remote = await askRemoteAI(
         state.settings,
         'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
@@ -133,7 +133,7 @@ export default function Resume() {
       );
       if (remote) {
         summary = remote;
-        note = 'Summary optimized with cloud AI';
+        note = 'Summary optimized with custom AI';
       }
     }
     saveResume({
@@ -256,7 +256,11 @@ export default function Resume() {
                 <hr className="divider" />
                 <div className="row between wrap">
                   <span className="strong">Summary Optimization</span>
-                  <span className="chip outline sm">{quota.remaining} of {quota.limit} AI tailors left this month</span>
+                  {IS_PRO ? (
+                    <span className="chip outline sm">
+                      {quota.limit === UNLIMITED_LIMIT ? 'Unlimited AI tailors' : `${quota.remaining} of ${quota.limit} AI tailors left this month`}
+                    </span>
+                  ) : null}
                   <button className="btn btn-primary btn-sm" onClick={runOptimize} disabled={optimizing}>
                     <span className="ms sm">auto_fix_high</span> {optimizing ? 'Optimizing…' : 'Optimize Summary Section'}
                   </button>
@@ -417,7 +421,7 @@ export default function Resume() {
       ) : null}
     </div>
     <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
-    <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+    {IS_PRO ? <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} /> : null}
     </>
   );
 }

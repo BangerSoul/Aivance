@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { COUNTRIES, ROADMAPS, countryByCode } from '../data/seed';
+import { dueFollowUpReminders } from '../lib/followUp';
 import { Brand } from '../components/Logo';
+import type { CareerField } from '../types';
 
 export default function Profile() {
   const { state, updateProfile } = useStore();
@@ -11,7 +13,7 @@ export default function Profile() {
 
   const fields = [p.name, p.email, p.phone, p.targetRole, p.location, p.skills.join(','), p.portfolioUrl, p.linkedin, p.noticePeriod, p.workAuth, String(p.experienceYears)];
   const complete = Math.round((fields.filter((f) => f && f.trim() && f !== '0').length / fields.length) * 100);
-  const silent = state.pipeline.filter((x) => x.noReply && !x.closed);
+  const silent = dueFollowUpReminders(state.pipeline, state.settings.followUpDays).map((r) => r.application);
   const pending = state.pipeline.filter((x) => x.stage === 'Discovery' && !x.closed);
 
   const setSkills = (value: string) => updateProfile({ skills: value.split(',').map((s) => s.trim()).filter(Boolean) });
@@ -54,9 +56,9 @@ export default function Profile() {
               <input className="field" type="number" min={0} max={40} value={p.experienceYears} onChange={(e) => updateProfile({ experienceYears: Math.max(0, Number(e.target.value) || 0) })} />
             </label>
             <label>
-              <span className="field-label">Experience &amp; Track</span>
-              <select className="field" value={p.careerField} onChange={(e) => updateProfile({ careerField: e.target.value as any })}>
-                {(Object.keys(ROADMAPS) as any[]).map((k) => <option key={k} value={k}>{(ROADMAPS as any)[k].label}</option>)}
+              <span className="field-label">Career Field</span>
+              <select className="field" value={p.careerField} onChange={(e) => updateProfile({ careerField: e.target.value as CareerField })}>
+                {(Object.keys(ROADMAPS) as CareerField[]).map((k) => <option key={k} value={k}>{ROADMAPS[k].label}</option>)}
               </select>
             </label>
             <label>
@@ -70,11 +72,11 @@ export default function Profile() {
               </select>
             </label>
             <label className="full">
-              <span className="field-label">Core Technical Skills (Comma-Separated)</span>
+              <span className="field-label">Core Skills (Comma-Separated)</span>
               <input className="field" value={p.skills.join(', ')} onChange={(e) => setSkills(e.target.value)} />
             </label>
             <label>
-              <span className="field-label">GitHub / Portfolio URL</span>
+              <span className="field-label">Portfolio / Website</span>
               <input className="field" value={p.portfolioUrl} onChange={(e) => updateProfile({ portfolioUrl: e.target.value })} />
             </label>
             <label>

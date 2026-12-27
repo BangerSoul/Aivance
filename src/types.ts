@@ -7,10 +7,8 @@ export type EmploymentType = 'Full-time' | 'Contract' | 'Internship' | 'Part-tim
 export type Tone = 'executive' | 'technical' | 'warm';
 export type AIProvider = 'local' | 'groq' | 'gemini' | 'openai' | 'ollama';
 export type CoachFocus = 'Core Role Skills' | 'Behavioral (STAR)' | 'Problem Solving & Cases';
-export type Track = CareerField; // legacy alias
 export type SubscriptionPlan = 'free' | 'pro';
 export type SyncStatus = 'local' | 'pending' | 'synced';
-export type AuthProvider = 'google' | 'email';
 
 export interface SyncMeta {
   id: string;
@@ -90,7 +88,6 @@ export interface PipelineApplication extends SyncMeta {
   resumeName: string;
   nextStep?: string;
   closed?: boolean;
-  noReply?: boolean;
   followUpSnoozedUntil?: string;
   followUpNotifiedAt?: string;
   interviewAt?: string;
@@ -163,7 +160,6 @@ export interface Settings {
   resumeTemplate: ResumeTemplateStyle;
   customSupabaseUrl?: string;
   advancedAiEnabled: boolean;
-  countryCode2?: string;
 }
 
 export interface StarStory extends SyncMeta {
@@ -243,6 +239,7 @@ export interface SyncState {
 }
 
 export interface CaptureDraft {
+  jobId?: string;
   role: string;
   company: string;
   location: string;

@@ -7,6 +7,8 @@ import { PROVIDERS, askRemoteAI, isRemoteConfigured, providerInfo } from '../lib
 import { syncedAgo } from '../lib/liveJobs';
 import { requestNotificationPermission } from '../lib/notifications';
 import { isPushSupported, subscribeToPush, unsubscribeFromPush } from '../lib/push';
+import { IS_PRO, IS_FOSS, getSelfHostedSupabase, setSelfHostedSupabase } from '../lib/edition';
+import { resetSupabaseClient } from '../lib/supabase';
 import { Modal } from '../components/ui';
 import AuthModal from '../components/AuthModal';
 import UpgradeModal from '../components/UpgradeModal';
@@ -31,6 +33,8 @@ export default function Settings() {
   const [resetOpen, setResetOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [sbUrl, setSbUrl] = useState(() => getSelfHostedSupabase().url);
+  const [sbKey, setSbKey] = useState(() => getSelfHostedSupabase().anonKey);
   const country = countryByCode(s.countryCode);
   const info = providerInfo(s.aiProvider);
 
@@ -142,7 +146,7 @@ export default function Settings() {
           <div className="stack">
             <section className="card c-mint">
               <div className="label">Live UI Copy Preview</div>
-              <div className="strong mt-8">Career HQ: Welcome back, {state.profile.name} • {state.profile.targetRole} Readiness</div>
+              <div className="strong mt-8">Today: {state.profile.name || 'Welcome'} • {state.profile.targetRole || 'Career Companion'}</div>
               <div className="small mt-8">Assistant: Ask about your resume, jobs, or interview prep…</div>
             </section>
             <section className="card tight">
@@ -152,10 +156,10 @@ export default function Settings() {
             </section>
             <section className="card tight">
               <div className="h3">About AiVance</div>
-              <p className="small muted mt-4">v{APP_VERSION} • Web-first Career OS + Mobile Companion. Local-first: your data stays in this browser’s storage.</p>
+              <p className="small muted mt-4">v{APP_VERSION} • Cross-platform career companion for Web &amp; Android. Local-first IndexedDB storage with optional Supabase cloud sync.</p>
               <div className="row mt-8">
-                <span className="ms sm muted">mail</span>
-                <a className="link small break" href="mailto:iamshaikhazmathulla@outlook.com">iamshaikhazmathulla@outlook.com</a>
+                <span className="ms sm muted">code</span>
+                <a className="link small break" href="https://github.com/BangerSoul/Aivance" target="_blank" rel="noopener noreferrer">github.com/BangerSoul/Aivance</a>
               </div>
             </section>
           </div>
@@ -304,10 +308,6 @@ export default function Settings() {
                 </div>
               </div>
             ) : null}
-            <div className="notice peri mt-12">
-              <span className="ms sm">info</span>
-              <span>Inbox OAuth and inbox scanning need a backend service and are not connected here. Use the Android share target or the browser extension to save a job as Applied, or use Confirm Apply on a job. Live job feeds refresh from the Jobs page.</span>
-            </div>
             <section className="card tight mt-12">
               <div className="h3">Account &amp; Cloud Sync</div>
               <p className="small muted mt-4">{authUser ? `Signed in as ${authUser.email}` : 'Guest mode — data stays on this device.'}</p>
@@ -317,23 +317,42 @@ export default function Settings() {
                 ) : (
                   <button className="btn btn-primary btn-sm" onClick={() => setAuthOpen(true)}>Sign in</button>
                 )}
-                <button className="btn btn-outline btn-sm" onClick={() => setUpgradeOpen(true)}>Upgrade</button>
+                {IS_PRO ? (
+                  <button className="btn btn-outline btn-sm" onClick={() => setUpgradeOpen(true)}>Upgrade</button>
+                ) : null}
               </div>
+              {IS_FOSS ? (
+                <details className="mt-12">
+                  <summary className="small strong" style={{ cursor: 'pointer' }}>Self-hosted Supabase (optional)</summary>
+                  <div className="form-grid mt-8">
+                    <label className="full">
+                      <span className="field-label">Supabase URL</span>
+                      <input className="field" value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://your-project.supabase.co" />
+                    </label>
+                    <label className="full">
+                      <span className="field-label">Anon Key</span>
+                      <input className="field" value={sbKey} onChange={(e) => setSbKey(e.target.value)} placeholder="eyJ..." />
+                    </label>
+                  </div>
+                  <div className="row wrap mt-8">
+                    <button className="btn btn-outline btn-sm" onClick={() => {
+                      const res = setSelfHostedSupabase(sbUrl, sbKey);
+                      if (!res.ok) {
+                        notify(res.error ?? 'Could not save server settings');
+                        return;
+                      }
+                      resetSupabaseClient();
+                      notify(sbUrl.trim() ? 'Self-hosted Supabase saved' : 'Self-hosted Supabase cleared');
+                    }}>Save server</button>
+                  </div>
+                </details>
+              ) : null}
             </section>
           </section>
           <div className="stack">
             <section className="card tight">
-              <div className="h3">Read-Only Inbox Status</div>
-              <div className="row wrap mt-12" style={{ gap: 6 }}>
-                <span className="chip sm" style={{ background: 'var(--surface-3)' }}><span className="dot" /> Gmail (Read-Only)</span>
-                <span className="chip sm" style={{ background: 'var(--surface-3)' }}><span className="dot muted" /> Outlook (Microsoft Graph)</span>
-              </div>
-              <p className="small muted mt-8">Strict filter: greenhouse.io, myworkday.com, lever.co, ashbyhq.com + active pipeline domains.</p>
-              <button className="btn btn-outline btn-sm mt-12" onClick={() => notify('Connect Gmail from Settings on the web build with a backend')}>Connection guide</button>
-            </section>
-            <section className="card tight">
               <div className="h3">Share Target &amp; Browser Extension</div>
-              <p className="small muted mt-4">On Android, open a job in any app and tap Share → AiVance to add it to Pipeline as Applied. On desktop, load the extension from the <code>extension</code> folder, open a job page, and press “Save as Applied”.</p>
+              <p className="small muted mt-4">On Android, open a job in any app and tap Share → AiVance to review and save it. On desktop, load the extension from the <code>extension</code> folder, open a job page, and click “Save to AiVance”.</p>
             </section>
           </div>
         </div>
@@ -367,7 +386,7 @@ export default function Settings() {
                 </button>
                 <span className="tiny muted">Synced {syncedAgo(jobsFetchedAt)}</span>
               </div>
-              <p className="tiny muted mt-8">Roles are fetched directly in your browser from public company boards (Greenhouse, Lever, SmartRecruiters) and the Jobicy remote job API. No AiVance server is involved.</p>
+              <p className="tiny muted mt-8">Roles are fetched directly in your browser from public company boards (Greenhouse, Lever, SmartRecruiters) and remote job APIs (Jobicy, Remotive, Arbeitnow).</p>
             </section>
           </div>
         </div>
@@ -376,8 +395,8 @@ export default function Settings() {
       {section === 'privacy' ? (
         <div className="split">
           <section className="card">
-            <h2 className="h2">Local-First Privacy</h2>
-            <p className="small muted mt-4">Profile, resume versions, pipeline, chats and letters are stored in this browser’s local storage on your device. No account is required and no data is sent to AiVance servers.</p>
+            <h2 className="h2">Privacy &amp; Device Data</h2>
+            <p className="small muted mt-4">Your profile, resumes, applications, letters, and chats are cached locally in IndexedDB and sync to Supabase only if you sign in.</p>
             <div className="kv-row mt-12"><span className="small muted">Resume versions</span><span className="small strong mono">{state.resumes.length}</span></div>
             <div className="kv-row"><span className="small muted">Tracked applications</span><span className="small strong mono">{state.pipeline.length}</span></div>
             <div className="kv-row"><span className="small muted">Saved letters</span><span className="small strong mono">{state.letters.length}</span></div>
@@ -403,9 +422,7 @@ export default function Settings() {
       ) : null}
 
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
-      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
-      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+      {IS_PRO ? <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} /> : null}
       <Modal
         open={resetOpen}
         onClose={() => setResetOpen(false)}

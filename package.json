@@ -2,6 +2,7 @@
   "name": "aivance",
   "private": true,
   "version": "2.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -31,7 +32,6 @@
     "@fontsource-variable/instrument-sans": "^5.2.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
     "@fontsource/spline-sans-mono": "^5.2.0",
-    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "material-symbols": "^0.30.0",
     "pdfjs-dist": "^6.5.438",

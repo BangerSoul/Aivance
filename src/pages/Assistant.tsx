@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { ROADMAPS } from '../data/seed';
 import { localAssistantReply, type AssistantContext } from '../lib/engine';
+import { dueFollowUpReminders } from '../lib/followUp';
 import { askRemoteAI, isRemoteConfigured, providerInfo } from '../lib/ai';
 import { Brand } from '../components/Logo';
 
@@ -44,7 +45,7 @@ export default function Assistant() {
     { icon: 'analytics', title: 'Resume Analysis', sub: `Check ${activeResume.name.split(' (')[0]} vs ${jobs[0]?.company ?? 'live roles'}`, text: jobs[0] ? `How does my resume match ${jobs[0].company}?` : 'How does my resume match a live role?' },
     { icon: 'search', title: 'Job Search', sub: `Find remote ${state.profile.targetRole} roles`, text: `Find remote ${state.profile.targetRole} roles` },
     { icon: 'route', title: 'Roadmap Next Step', sub: 'Next milestone in my track', text: 'What is my next roadmap step?' },
-    { icon: 'mic', title: 'Mock Interview', sub: 'Offline-first sync system design', text: 'Start a system design mock interview' },
+    { icon: 'mic', title: 'Mock Interview', sub: 'Practice a role-relevant question', text: 'Start a mock interview' },
   ];
 
   const buildContext = (): AssistantContext => ({
@@ -52,6 +53,7 @@ export default function Assistant() {
     resume: activeResume,
     jobs,
     pipeline: state.pipeline,
+    dueFollowUps: dueFollowUpReminders(state.pipeline, state.settings.followUpDays).map((r) => ({ company: r.application.company, role: r.application.role })),
     roadmapDone: state.roadmapDone,
     interviewCount: state.interviewLog.length,
   });
@@ -163,7 +165,7 @@ Roadmap (${track.label}): ${track.milestones.map((m) => `${m.title}${state.roadm
             </button>
           </div>
           <div className="row wrap mt-8">
-            <span className="tiny muted">Answers use your local data. Keys never leave this device unless you configure a cloud AI engine in Settings.</span>
+            <span className="tiny muted">Uses your profile, resume, and saved roles right on this device unless you connect a custom AI provider.</span>
             <span className="grow" />
             <Link to="/settings" className="link small">AI engine settings</Link>
           </div>

@@ -32,7 +32,7 @@ function extractJobFromPage() {
   const clean = (value) => String(value || '').replace(/\s+/g, ' ').trim();
   const out = { role: '', company: '', location: '', url: location.href };
   const meta = (selector) => clean(document.querySelector(selector)?.getAttribute('content') || '');
-  const SITE_RE = /^(linkedin|indeed|glassdoor|naukri|wellfound|ziprecruiter|monster|greenhouse|lever|workday|smartrecruiters|ashby|jobicy)(\s|\.|$)/i;
+  const SITE_RE = /^(linkedin|indeed|glassdoor|naukri|wellfound|internshala|handshake|ziprecruiter|monster|greenhouse|lever|workday|smartrecruiters|ashby|jobicy|remotive|arbeitnow)(\s|\.|$)/i;
 
   let posting = null;
   for (const el of document.querySelectorAll('script[type="application/ld+json"]')) {

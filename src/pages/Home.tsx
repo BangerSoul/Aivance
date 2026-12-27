@@ -8,12 +8,10 @@ import { copyToClipboard, Ring } from '../components/ui';
 import type { Job, Stage } from '../types';
 
 export default function Home() {
-  const { state, updateSettings, updateApplication, notify, jobs, jobById, jobSources, jobsLoading, jobsError } = useStore();
+  const { state, activeResume: resume, updateSettings, updateApplication, notify, jobs, jobById, jobSources, jobsLoading, jobsError } = useStore();
   const navigate = useNavigate();
   const { profile, settings, pipeline, savedJobIds, roadmapDone } = state;
   const country = countryByCode(settings.countryCode);
-
-  const resume = state.resumes.find((r) => r.id === state.activeResumeId) ?? state.resumes[0] ?? ({ id: 'res-blank', name: 'Resume', role: profile.targetRole || 'Professional', summary: '', skills: [], experience: [], education: '', updatedAt: new Date().toISOString(), syncStatus: 'local' } as any);
 
   const marketJobs = jobs.filter((j) => j.countryCode === settings.countryCode || j.countryCode === 'WW');
   const featuredJobs = marketJobs.length ? marketJobs : jobs;
@@ -105,8 +103,8 @@ export default function Home() {
             <div className="row mt-12" style={{ gap: 16 }}>
               <div className="donut">
                 <div>
-                  <b>168</b>
-                  <small>Signals</small>
+                  <b>{appliedCount + savedCount + roadmapDone.length + state.interviewLog.length}</b>
+                  <small>Activity</small>
                 </div>
               </div>
               <div className="grow">
@@ -244,7 +242,7 @@ export default function Home() {
             </Link>
           </div>
           <Link to="/pipeline" className="card tight clickable row between" style={{ borderRadius: 16 }}>
-            <span className="row"><span className="ms accent-emerald">view_kanban</span> <b>Open Universal Pipeline</b></span>
+            <span className="row"><span className="ms accent-emerald">view_kanban</span> <b>Open Applications</b></span>
             <span className="chip teal sm">{pipeline.filter((p) => !p.closed).length} active</span>
           </Link>
         </section>

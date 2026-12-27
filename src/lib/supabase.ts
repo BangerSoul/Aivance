@@ -2,19 +2,21 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getCloudConfig } from './edition';
 
 let client: SupabaseClient | null = null;
-let clientUrl: string | null = null;
+let clientKey: string | null = null;
 
 export function getSupabase(): SupabaseClient | null {
   const cfg = getCloudConfig();
   if (!cfg) return null;
-  if (client && clientUrl === cfg.url) return client;
+  const cacheKey = `${cfg.url}|${cfg.anonKey}`;
+  if (client && clientKey === cacheKey) return client;
   client = createClient(cfg.url, cfg.anonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
-  clientUrl = cfg.url;
+  clientKey = cacheKey;
   return client;
 }
 
-export function hasSupabase(): boolean {
-  return getSupabase() !== null;
+export function resetSupabaseClient(): void {
+  client = null;
+  clientKey = null;
 }

@@ -29,7 +29,8 @@ export default function AuthModal({ open, onClose }: { open: boolean; onClose: (
 
   const handleGoogle = async () => {
     setBusy(true);
-    try { await signInGoogle(); } catch (e) { notify(e instanceof Error ? e.message : 'Google sign-in failed'); }
+    const res = await signInGoogle();
+    if (res.error) notify(res.error);
     setBusy(false);
   };
 

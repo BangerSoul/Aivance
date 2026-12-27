@@ -1,49 +1,24 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { companyFromJobs, daysAgo } from '../lib/liveJobs';
-import { matchForJob, coverLetter, jobText, optimizeSummary } from '../lib/engine';
-import { askManagedAI } from '../lib/ai';
+import { companyFromJobs, freshnessLabel } from '../lib/liveJobs';
+import { matchForJob, coverLetter } from '../lib/engine';
 import { Modal, copyToClipboard, openExternal, printResume } from '../components/ui';
 import type { PipelineApplication } from '../types';
 
 export default function JobDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { state, activeResume, toggleSaved, addApplication, updateApplication, notify, jobs, jobById, jobsLoading, addResume, setActiveResume, canUseManagedAI, consumeManagedAI } = useStore();
+  const { state, activeResume, toggleSaved, addApplication, updateApplication, notify, jobs, jobById, jobsLoading, tailorResumeForJob } = useStore();
   const [modalOpen, setModalOpen] = useState(false);
   const [tailoring, setTailoring] = useState(false);
 
   const tailorResume = async () => {
     if (!job) return;
     setTailoring(true);
-    const jd = jobText(job);
-    const match = matchForJob(activeResume, job);
-    let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
-    const appKey = `${job.id}::tailor`;
-    if (canUseManagedAI(appKey)) {
-      const managed = await askManagedAI(
-        'resume_summary',
-        'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
-        `Rewrite this resume summary for the role "${job.title}" at ${job.company}.\nCurrent summary: ${activeResume.summary}\nJob description: ${jd}\nInclude missing keywords: ${match.missing.join(', ') || 'none'}.\nCandidate: ${state.profile.experienceYears}+ years, skills: ${activeResume.skills.join(', ')}.`,
-        appKey,
-      );
-      if (managed.text) {
-        summary = managed.text;
-        consumeManagedAI(appKey);
-      }
-    }
-    const newId = addResume({
-      name: `${job.company.split(' ')[0]} — Tailored`,
-      role: job.title,
-      summary,
-      skills: Array.from(new Set([...activeResume.skills, ...match.missing])),
-      experience: activeResume.experience.map((e) => ({ ...e, bullets: [...e.bullets] })),
-      education: activeResume.education,
-    });
-    setActiveResume(newId);
+    const result = await tailorResumeForJob(job);
     setTailoring(false);
-    notify(`Tailored resume created for ${job.title}`);
+    notify(result.usedManagedAI ? `AI-tailored resume created for ${job.title}` : `Tailored resume created for ${job.title}`);
     navigate('/resume');
   };
 
@@ -124,7 +99,7 @@ export default function JobDetail() {
             <div className="row wrap" style={{ gap: 6 }}>
               <span className="chip emerald sm">{match.score}% ATS</span>
               <span className="tag emerald"><span className="dot" style={{ background: 'var(--on-emerald)' }} /> Live</span>
-              <span className="tag ghost">{job.source} • {daysAgo(job.postedAt)}d ago</span>
+              <span className="tag ghost">{job.source} • {freshnessLabel(job.postedAt)}</span>
               {existing ? <span className="tag mint">In pipeline: {existing.stage}</span> : null}
             </div>
             <h1 className="h1 mt-12">{job.title}</h1>
@@ -137,7 +112,7 @@ export default function JobDetail() {
               <span className="chip teal sm">{job.salaryLabel}</span>
             </div>
             {existing?.stage === 'Applied' ? (
-              <div className="notice mt-12"><span className="ms sm">check_circle</span><span>Confirmed &amp; logged to Universal Pipeline ({existing.stage}). <Link to="/pipeline" className="link">View Pipeline</Link></span></div>
+              <div className="notice mt-12"><span className="ms sm">check_circle</span><span>Confirmed &amp; logged to Applications ({existing.stage}). <Link to="/pipeline" className="link">View Applications</Link></span></div>
             ) : null}
             <hr className="divider" />
             <h3 className="h3">About the Role</h3>
@@ -227,9 +202,9 @@ export default function JobDetail() {
                 <span className="timeline-icon teal"><span className="ms sm">tips_and_updates</span></span>
                 <div className="grow">
                   <div className="small strong">Why this role?</div>
-                  <div className="tiny muted">{state.profile.experienceYears}+ yrs Android matching {job.company}</div>
+                  <div className="tiny muted">{state.profile.experienceYears}+ yrs relevant experience matching {job.company}</div>
                 </div>
-                <button className="btn btn-outline btn-sm" onClick={() => copy(`I bring ${state.profile.experienceYears}+ years of Android experience with ${match.matched.slice(0, 3).join(', ') || 'Kotlin and Compose'}, directly relevant to ${job.title} at ${job.company}.`, 'Answer')}>Copy</button>
+                <button className="btn btn-outline btn-sm" onClick={() => copy(`I bring ${state.profile.experienceYears}+ years of experience with ${match.matched.slice(0, 3).join(', ') || activeResume.skills.slice(0, 3).join(', ') || 'relevant skills'}, directly aligned to ${job.title} at ${job.company}.`, 'Answer')}>Copy</button>
               </div>
             </div>
             <hr className="divider" />

@@ -1,7 +1,7 @@
 import type { AIProvider, Settings } from '../types';
 import { getSupabase } from './supabase';
 import { getCloudConfig } from './edition';
-import { loadLocalQuota, canUseManagedAI } from './entitlements';
+import { canUseManagedAI, consumeManagedAI, loadLocalQuota } from './entitlements';
 
 export interface ProviderInfo {
   id: AIProvider;
@@ -25,8 +25,7 @@ export const providerInfo = (id: AIProvider) => PROVIDERS.find((p) => p.id === i
 export function isRemoteConfigured(s: Settings): boolean {
   if (s.aiProvider === 'local') return false;
   const info = providerInfo(s.aiProvider);
-  if (info.needsKey && !s.aiKey.trim()) return false;
-  return true;
+  return !info.needsKey || Boolean(s.aiKey.trim());
 }
 
 export async function askRemoteAI(settings: Settings, system: string, user: string): Promise<string | null> {
@@ -37,7 +36,7 @@ export async function askRemoteAI(settings: Settings, system: string, user: stri
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
     if (settings.aiProvider === 'gemini') {
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(settings.aiKey.trim());
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.aiKey.trim())}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -54,11 +53,11 @@ export async function askRemoteAI(settings: Settings, system: string, user: stri
       return text.trim() || null;
     }
     const base = (settings.aiProvider === 'ollama' ? settings.aiBaseUrl.trim() || info.baseUrl : info.baseUrl).replace(/\/+$/, '');
-    const res = await fetch(base + '/chat/completions', {
+    const res = await fetch(`${base}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(settings.aiProvider === 'ollama' ? {} : { Authorization: 'Bearer ' + settings.aiKey.trim() }),
+        ...(settings.aiProvider === 'ollama' ? {} : { Authorization: `Bearer ${settings.aiKey.trim()}` }),
       },
       signal: controller.signal,
       body: JSON.stringify({
@@ -70,8 +69,7 @@ export async function askRemoteAI(settings: Settings, system: string, user: stri
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content ?? '';
-    return String(text).trim() || null;
+    return String(data?.choices?.[0]?.message?.content ?? '').trim() || null;
   } catch {
     return null;
   } finally {
@@ -79,67 +77,59 @@ export async function askRemoteAI(settings: Settings, system: string, user: stri
   }
 }
 
-// Managed cloud AI via Supabase edge function
+export interface ManagedAIResult {
+  text: string | null;
+  error?: 'AUTH_REQUIRED' | 'QUOTA_EXCEEDED' | 'CLOUD_UNCONFIGURED' | string;
+}
+
 export async function askManagedAI(
   task: string,
   system: string,
   user: string,
   applicationKey: string,
-): Promise<{ text: string | null; quota?: any; error?: string }> {
+): Promise<ManagedAIResult> {
   const sb = getSupabase();
   const cfg = getCloudConfig();
-  if (!sb || !cfg) return { text: null, error: 'Cloud not configured' };
+  if (!sb || !cfg) return { text: null, error: 'CLOUD_UNCONFIGURED' };
+
+  const { data: sessionData } = await sb.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) return { text: null, error: 'AUTH_REQUIRED' };
+
   const q = loadLocalQuota();
-  if (!canUseManagedAI(q, applicationKey)) {
-    return { text: null, error: 'QUOTA_EXCEEDED' };
-  }
+  if (!canUseManagedAI(q, applicationKey)) return { text: null, error: 'QUOTA_EXCEEDED' };
+
   try {
-    const { data: sessionData } = await sb.auth.getSession();
-    const token = sessionData.session?.access_token;
-    const res = await fetch(cfg.url + '/functions/v1/ai-proxy', {
+    const res = await fetch(`${cfg.url}/functions/v1/ai-proxy`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        Authorization: `Bearer ${token}`,
         apikey: cfg.anonKey,
       },
       body: JSON.stringify({ task, system, user, applicationKey }),
     });
+    if (res.status === 401) return { text: null, error: 'AUTH_REQUIRED' };
     if (res.status === 402) return { text: null, error: 'QUOTA_EXCEEDED' };
-    if (!res.ok) return { text: null, error: 'HTTP ' + res.status };
+    if (!res.ok) return { text: null, error: `HTTP ${res.status}` };
     const data = await res.json();
-    if (data?.quota) {
-      // sync local quota
-      const lq = loadLocalQuota();
-      if (!lq.applicationKeys.includes(applicationKey)) {
-        const nq = { ...lq, applicationKeys: [...lq.applicationKeys, applicationKey] };
-        // save via entitlements helper by re-importing? Use localStorage directly:
-        try { localStorage.setItem('aivance.quota', JSON.stringify(nq)); } catch { /* noop */ }
-      }
-    }
-    return { text: data?.text ?? null, quota: data?.quota };
+    const text = String(data?.text ?? '').trim() || null;
+    if (text) consumeManagedAI(q, applicationKey);
+    return { text };
   } catch {
     return { text: null, error: 'Network error' };
   }
 }
 
-export async function rewriteBullet(settings: Settings, bullet: string, role: string): Promise<string> {
-  const system = 'You rewrite resume bullets to be impactful, concise, and metric-driven. Return only the rewritten bullet.';
-  const user = 'Role: ' + role + '\\nBullet: ' + bullet;
+export async function draftFollowUpMessage(settings: Settings, company: string, role: string, name?: string): Promise<string> {
   if (settings.advancedAiEnabled && isRemoteConfigured(settings)) {
-    const t = await askRemoteAI(settings, system, user);
-    if (t) return t;
+    const reply = await askRemoteAI(
+      settings,
+      'Draft a polite, short recruiter follow-up message (email/LinkedIn). Return only the message.',
+      `Company: ${company}\nRole: ${role}\nCandidate: ${name || 'Candidate'}`,
+    );
+    if (reply) return reply;
   }
-  // local fallback
-  return bullet.trim().replace(/^[-•]\s*/, '') + ' (impact-focused)';
-}
-
-export async function draftFollowUpMessage(settings: Settings, company: string, role: string): Promise<string> {
-  const system = 'Draft a polite, short recruiter follow-up message (email/LinkedIn). Return only the message.';
-  const user = 'Company: ' + company + '\\nRole: ' + role;
-  if (settings.advancedAiEnabled && isRemoteConfigured(settings)) {
-    const t = await askRemoteAI(settings, system, user);
-    if (t) return t;
-  }
-  return 'Hi, I hope you are well. I am following up on my application for ' + role + ' at ' + company + '. I remain very interested and would welcome any update. Thank you!';
+  const signOff = name ? `\n\nBest regards,\n${name}` : '';
+  return `Hi,\n\nI hope you are well. I am following up on my application for ${role} at ${company}. I remain very interested and would welcome any update.${signOff}`;
 }

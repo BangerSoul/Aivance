@@ -13,17 +13,15 @@ export default function CaptureListener() {
   const store = useStore();
   const location = useLocation();
   const navigate = useNavigate();
-  const latest = useRef({ store, navigate });
-  latest.current = { store, navigate };
+  const latest = useRef({ store, navigate, pathname: location.pathname });
+  latest.current = { store, navigate, pathname: location.pathname };
 
   const lastHandled = useRef({ key: '', at: 0 });
-  const savingRef = useRef(false);
   const [draft, setDraft] = useState<CaptureInput | null>(null);
   const [role, setRole] = useState('');
   const [company, setCompany] = useState('');
   const [locationVal, setLocationVal] = useState('');
   const [url, setUrl] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const openSheet = useCallback((input: CaptureInput) => {
     const key = `${input.role ?? ''}|${input.company ?? ''}|${input.url ?? ''}`;
@@ -39,17 +37,21 @@ export default function CaptureListener() {
     setLocationVal(input.location ?? '');
     setUrl(input.url ?? '');
     setDraft(input);
-    // Remove capture params so a refresh does not reopen the sheet.
-    try { latest.current.navigate(location.pathname, { replace: true }); } catch { /* noop */ }
+    // Strip capture params so refreshing doesn't reopen the sheet.
+    try { latest.current.navigate(latest.current.pathname, { replace: true }); } catch { /* noop */ }
   }, []);
 
   const close = useCallback(() => setDraft(null), []);
 
+  const previewApp = draft
+    ? buildCaptureApplication({ role, company, location: locationVal, url, origin: draft.origin }, store.jobs, store.activeResume.name)
+    : null;
+  const duplicate = previewApp ? findDuplicateApplication(store.state.pipeline, previewApp) : undefined;
+
   const confirm = useCallback((stage: 'Discovery' | 'Applied') => {
-    if (savingRef.current) return;
-    const { state, activeResume, addCapturedApplication, notify } = latest.current.store;
-    const input: CaptureInput = { role, company, location: locationVal, url, origin: draft?.origin ?? 'share' };
-    const app = buildCaptureApplication(input, latest.current.store.jobs, activeResume.name);
+    if (!draft) return;
+    const { state, activeResume, addCapturedApplication, notify, jobs } = latest.current.store;
+    const app = buildCaptureApplication({ role, company, location: locationVal, url, origin: draft.origin }, jobs, activeResume.name);
     const existing = findDuplicateApplication(state.pipeline, app);
     if (existing) {
       notify(`${existing.role} at ${existing.company} is already in your pipeline`);
@@ -57,36 +59,41 @@ export default function CaptureListener() {
       navigate('/pipeline');
       return;
     }
-    savingRef.current = true;
-    setSaving(true);
-    addCapturedApplication({ role, company, location: locationVal, url, source: input.origin === 'extension' ? 'Extension' : 'Share' }, stage);
-    notify(`Saved ${role || 'role'} at ${company || 'company'} as ${stage === 'Applied' ? 'Applied' : 'Saved for later'}`);
-    setSaving(false);
-    savingRef.current = false;
+    addCapturedApplication({
+      jobId: app.jobId,
+      role: app.role,
+      company: app.company,
+      location: app.location === 'Not specified' ? '' : app.location,
+      url: app.jobUrl ?? '',
+      salary: app.comp,
+      source: app.source,
+    }, stage);
+    notify(`Saved ${app.role} at ${app.company} as ${stage === 'Applied' ? 'Applied' : 'Saved for later'}`);
     close();
     navigate('/pipeline');
   }, [role, company, locationVal, url, draft, close, navigate]);
 
   useEffect(() => {
     const input = parseCaptureFromSearch(location.search);
-    if (!input) return;
-    openSheet(input);
+    if (input) openSheet(input);
   }, [location.search, openSheet]);
 
   useEffect(() => {
-    // initShareTarget returns cleanup
+    let disposed = false;
     let cleanup: (() => void) | undefined;
-    try {
-      // dynamic import to avoid SSR
-      import('../lib/shareTarget').then((m) => {
-        cleanup = m.initShareTarget((text) => {
-          const input = parseSharedText(text);
-          if (input) openSheet(input);
-          else latest.current.store.notify('Could not read the shared job link');
-        });
+    void import('../lib/shareTarget').then((m) => {
+      const remove = m.initShareTarget((text) => {
+        const input = parseSharedText(text);
+        if (input) openSheet(input);
+        else latest.current.store.notify('Could not read the shared job link');
       });
-    } catch { /* noop */ }
-    return () => { if (cleanup) cleanup(); };
+      if (disposed) remove();
+      else cleanup = remove;
+    }).catch(() => { /* native-only module */ });
+    return () => {
+      disposed = true;
+      cleanup?.();
+    };
   }, [openSheet]);
 
   if (!draft) return null;
@@ -98,6 +105,12 @@ export default function CaptureListener() {
           <strong>Save to AiVance</strong>
           <button className="icon-btn" aria-label="Close" onClick={close}><span className="ms">close</span></button>
         </div>
+        {duplicate ? (
+          <div className="notice warn" style={{ marginBottom: 10 }}>
+            <span className="ms sm">info</span>
+            <span>Already tracked as <strong>{duplicate.stage}</strong>: {duplicate.role} at {duplicate.company}.</span>
+          </div>
+        ) : null}
         <div className="form-grid" style={{ gap: 10 }}>
           <label>
             <span className="field-label">Role</span>
@@ -117,8 +130,8 @@ export default function CaptureListener() {
           </label>
         </div>
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
-          <button className="btn btn-outline" onClick={() => confirm('Discovery')} disabled={saving}>Save for Later</button>
-          <button className="btn btn-primary" onClick={() => confirm('Applied')} disabled={saving}>Mark Applied</button>
+          <button className="btn btn-outline" onClick={() => confirm('Discovery')}>Save for Later</button>
+          <button className="btn btn-primary" onClick={() => confirm('Applied')}>Mark Applied</button>
         </div>
       </div>
     </div>

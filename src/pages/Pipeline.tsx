@@ -13,7 +13,6 @@ export default function Pipeline() {
   const { state, activeResume, addApplication, updateApplication, patchApplicationReminder, updateSettings, removeApplication, notify, jobById, jobs, jobSources } = useStore();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [lastSync, setLastSync] = useState('12m ago');
 
   const pipeline = state.pipeline;
   const active = pipeline.filter((p) => !p.closed && p.stage !== 'Offer');
@@ -22,6 +21,14 @@ export default function Pipeline() {
   const closed = pipeline.filter((p) => p.closed);
   const pendingConfirm = pipeline.filter((p) => p.stage === 'Discovery' && !p.closed);
   const reminders = dueFollowUpReminders(pipeline, state.settings.followUpDays);
+  const dueIds = new Set(reminders.map((r) => r.application.id));
+  const stageCounts = STAGES.map((s) => pipeline.filter((p) => p.stage === s).length);
+  const biggestDropStage = stageCounts.reduce<{ stage: Stage; drop: number } | null>((best, count, i) => {
+    if (i === 0) return best;
+    const prev = stageCounts[i - 1];
+    const drop = prev > 0 ? 1 - count / prev : 0;
+    return !best || drop > best.drop ? { stage: STAGES[i], drop } : best;
+  }, null)?.stage ?? STAGES[0];
 
   const markReplied = (p: PipelineApplication) => {
     updateApplication(p.id, { stage: 'Screening', nextStep: 'Recruiter replied — prepare for screening', followUpSnoozedUntil: undefined });
@@ -54,11 +61,6 @@ export default function Pipeline() {
     }
     updateApplication(pendingConfirm[0].id, { stage: 'Applied', nextStep: 'Wait for recruiter reply' });
     notify(`${pendingConfirm[0].company} moved to Applied`);
-  };
-
-  const scanInbox = () => {
-    setLastSync('Just now');
-    notify('Inbox scanned • no new submissions found');
   };
 
   const save = () => {
@@ -97,18 +99,7 @@ export default function Pipeline() {
               <span className="small"><span className={`dot ${state.settings.extensionCapture ? '' : 'muted'}`} style={state.settings.extensionCapture ? { background: 'var(--emerald)' } : undefined} /> Share target &amp; extension: {state.settings.extensionCapture ? 'On' : 'Off'}</span>
               <button className="btn btn-primary btn-sm" onClick={confirmFirst}>Confirm Applied</button>
             </div>
-            <div className="tiny muted mt-8">Share a job link to AiVance on Android, or use the browser extension, to save it as Applied.</div>
-          </div>
-          <div style={{ padding: '16px 18px 16px' }}>
-            <div className="row between"><span className="label muted">Inbox Status Sync</span><span className="small strong accent-emerald">{lastSync}</span></div>
-            <div className="stack-sm mt-12">
-              <span className="chip sm" style={{ background: 'var(--surface-3)', justifyContent: 'flex-start' }}><span className="dot" /> Gmail (Read-Only)</span>
-              <span className="chip sm" style={{ background: 'var(--surface-3)', justifyContent: 'flex-start' }}><span className="dot muted" /> Outlook (Microsoft Graph)</span>
-            </div>
-            <div className="row between mt-12 wrap" style={{ gap: 8 }}>
-              <span className="tiny muted">Strict filter: greenhouse.io, myworkday.com, lever.co, ashbyhq.com + active pipeline domains</span>
-              <button className="btn btn-mint btn-sm" onClick={scanInbox}>Scan Inbox</button>
-            </div>
+            <div className="tiny muted mt-8">Share a job link to AiVance on Android, or use the browser extension, to review and save it.</div>
           </div>
           <div style={{ padding: '16px 18px 16px' }}>
             <div className="row between"><span className="label muted">Live Job Sources</span><span className="chip teal sm">{jobs.length} live</span></div>
@@ -180,10 +171,10 @@ export default function Pipeline() {
         </div>
         <div className="funnel mt-12">
           {STAGES.map((stage, i) => {
-            const count = pipeline.filter((p) => p.stage === stage).length;
-            const prev = i > 0 ? pipeline.filter((p) => p.stage === STAGES[i - 1]).length : count;
+            const count = stageCounts[i];
+            const prev = i > 0 ? stageCounts[i - 1] : count;
             const rate = prev > 0 ? Math.round((count / prev) * 100) : 0;
-            const width = pipeline.length > 0 ? Math.max(8, Math.round((count / Math.max(1, pipeline.length)) * 100)) : 8;
+            const width = pipeline.length > 0 ? Math.max(8, Math.round((count / pipeline.length) * 100)) : 8;
             return (
               <div key={stage} className="funnel-row" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
                 <span className="small strong" style={{ width: 110 }}>{stage}</span>
@@ -198,18 +189,7 @@ export default function Pipeline() {
           })}
         </div>
         {pipeline.length > 0 ? (
-          <p className="small muted mt-8">
-            Biggest drop: {
-              STAGES.reduce<{ stage: Stage; drop: number } | null>((best, stage, i) => {
-                if (i === 0) return best;
-                const prevCount = pipeline.filter((p) => p.stage === STAGES[i - 1]).length;
-                const cur = pipeline.filter((p) => p.stage === stage).length;
-                const drop = prevCount > 0 ? 1 - cur / prevCount : 0;
-                if (!best || drop > best.drop) return { stage, drop };
-                return best;
-              }, null)?.stage ?? STAGES[0]
-            } stage.
-          </p>
+          <p className="small muted mt-8">Biggest drop: {biggestDropStage} stage.</p>
         ) : (
           <p className="small muted mt-8">Add applications to see your funnel.</p>
         )}
@@ -254,7 +234,7 @@ export default function Pipeline() {
                         <button className="chip outline sm btn-like" style={{ alignSelf: 'flex-start', color: 'var(--warning)' }} onClick={() => { removeApplication(p.id); notify(`${p.company} archived`); }}>Archive</button>
                       </div>
                     ) : null}
-                    {p.nextStep ? <div className="small" style={{ color: p.noReply ? 'var(--warning)' : 'var(--soft)' }}>{p.nextStep}</div> : null}
+                    {p.nextStep ? <div className="small" style={{ color: dueIds.has(p.id) ? 'var(--warning)' : 'var(--soft)' }}>{p.nextStep}</div> : null}
                     {job ? <Link to={`/jobs/${job.id}`} className="link small">Open role <span className="ms sm">arrow_forward</span></Link> : null}
                     {p.jobUrl ? (
                       <button className="link small" style={{ background: 'none', border: 0, padding: 0, textAlign: 'start', cursor: 'pointer' }} onClick={() => openExternal(p.jobUrl!)}>
@@ -295,19 +275,19 @@ export default function Pipeline() {
         <div className="form-grid">
           <label>
             <span className="field-label">Company</span>
-            <input className="field" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} placeholder="e.g. Razorpay" />
+            <input className="field" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} placeholder="e.g. Northstar Health" />
           </label>
           <label>
             <span className="field-label">Role</span>
-            <input className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} placeholder="e.g. Senior Android Developer" />
+            <input className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} placeholder="e.g. Marketing Associate" />
           </label>
           <label>
             <span className="field-label">Location</span>
-            <input className="field" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Bengaluru, India" />
+            <input className="field" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Remote / London" />
           </label>
           <label>
             <span className="field-label">Compensation</span>
-            <input className="field" value={form.comp} onChange={(e) => setForm({ ...form, comp: e.target.value })} placeholder="₹38L – ₹54L" />
+            <input className="field" value={form.comp} onChange={(e) => setForm({ ...form, comp: e.target.value })} placeholder="Optional" />
           </label>
           <label>
             <span className="field-label">Stage</span>

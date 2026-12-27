@@ -1,6 +1,4 @@
-import type {
-  AppState, CareerField, CoachFocus, Country, Profile, Settings,
-} from '../types';
+import type { AppState, CareerField, CoachFocus, Country, Profile, Settings } from '../types';
 import { FIELD_ROLE_PRESETS, ROADMAPS_BY_FIELD, templateForField } from '../lib/careers';
 
 export const APP_VERSION = '2.0.0';
@@ -59,11 +57,6 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 export function createInitialState(): AppState {
-  return createInitialStateClean();
-}
-
-// fix chat message shape (SyncMeta)
-export function createInitialStateClean(): AppState {
   const now = new Date().toISOString();
   return {
     profile: { ...DEFAULT_PROFILE },
@@ -83,14 +76,9 @@ export function createInitialStateClean(): AppState {
   };
 }
 
-// Override createInitialState to clean version
-export function createInitialState2(): AppState {
-  return createInitialStateClean();
-}
-
 export function createSampleState(field: CareerField = 'business'): AppState {
-  const base = createInitialStateClean();
-  const role = (FIELD_ROLE_PRESETS[field] ?? [])[0] ?? 'Professional';
+  const base = createInitialState();
+  const role = FIELD_ROLE_PRESETS[field]?.[0] ?? 'Professional';
   const now = new Date().toISOString();
   return {
     ...base,
@@ -128,9 +116,6 @@ export function createSampleState(field: CareerField = 'business'): AppState {
   };
 }
 
-// Back-compat alias
-export const createInitialStateExport = createInitialStateClean;
-
 export interface InterviewQuestion {
   id: string;
   coachFocus: CoachFocus;
@@ -146,8 +131,3 @@ export const QUESTIONS: InterviewQuestion[] = [
 ];
 
 export const ROADMAPS = ROADMAPS_BY_FIELD;
-
-export const MILESTONES_BY_FIELD = ROADMAPS_BY_FIELD;
-
-// Keep old ROADMAPS export shape for any consumers expecting Record<Track,...>
-export const ROADMAPS_LEGACY = ROADMAPS_BY_FIELD;

@@ -79,7 +79,7 @@ export function openExternal(url: string) {
 export function openPrintWindow(title: string, htmlBody: string) {
   const win = window.open('', '_blank', 'width=820,height=1000');
   if (!win) return false;
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
   <style>
     body{font-family:Georgia,'Times New Roman',serif;color:#111;margin:40px auto;max-width:720px;line-height:1.6;font-size:12.5pt;white-space:pre-wrap}
     h1{font-family:Arial,Helvetica,sans-serif;font-size:20pt;margin:0 0 4px}

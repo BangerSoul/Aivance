@@ -1,9 +1,7 @@
 import { getSupabase } from './supabase';
 import { getSessionUser } from './auth';
 
-const VAPID_PUBLIC_KEY =
-  (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY ||
-  'BCcRLUAeETzuG2BQJEbJmUC2ZEErunXm7-yiu83_y4jk7D9sWx4McPEXaJJ3j3G2YGPtDOjaREgviPb5KsxVPis';
+const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim() ?? '';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -15,11 +13,11 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 export function isPushSupported(): boolean {
-  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  return Boolean(VAPID_PUBLIC_KEY) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
 export async function subscribeToPush(): Promise<{ ok: boolean; error?: string }> {
-  if (!isPushSupported()) return { ok: false, error: 'Push not supported in this browser' };
+  if (!isPushSupported()) return { ok: false, error: 'Push alerts are not configured on this build' };
   const sb = getSupabase();
   const user = await getSessionUser();
   if (!sb || !user) return { ok: false, error: 'Sign in to enable push alerts' };
@@ -37,8 +35,7 @@ export async function subscribeToPush(): Promise<{ ok: boolean; error?: string }
       { user_id: user.id, endpoint: json.endpoint, p256dh: keys.p256dh, auth: keys.auth },
       { onConflict: 'endpoint' },
     );
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    return error ? { ok: false, error: error.message } : { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Subscribe failed' };
   }
@@ -49,16 +46,12 @@ export async function unsubscribeFromPush(): Promise<void> {
     const registration = await navigator.serviceWorker.ready;
     const sub = await registration.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
-  } catch {
-    /* ignore */
-  }
+  } catch { /* ignore */ }
   const sb = getSupabase();
   const user = await getSessionUser();
   if (sb && user) {
     try {
       await sb.from('push_subscriptions').delete().eq('user_id', user.id);
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
   }
 }

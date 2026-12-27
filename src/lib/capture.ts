@@ -14,7 +14,7 @@ export type CapturedApplication = Omit<PipelineApplication, 'id' | 'createdAt' |
 
 const SITE_NAMES = [
   'linkedin', 'indeed', 'glassdoor', 'naukri', 'monster', 'ziprecruiter', 'wellfound', 'internshala', 'handshake',
-  'greenhouse', 'lever', 'workday', 'smartrecruiters', 'ashby', 'jobicy', 'remotive', 'arbeitnow', 'glassdoor',
+  'greenhouse', 'lever', 'workday', 'smartrecruiters', 'ashby', 'jobicy', 'remotive', 'arbeitnow',
 ];
 
 const SITE_PART_RE = /\b(jobs?|careers?|hiring|job search|job board|job posting)\b/i;
@@ -30,15 +30,19 @@ export function extractUrl(text?: string): string {
   return match[0].replace(/[.,;:!?\]]+$/, '');
 }
 
+const TRACKING_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gh_src', 'ref', 'source'];
+
 export function normalizeJobUrl(url?: string): string {
   const raw = clean(url);
   if (!raw) return '';
   try {
     const parsed = new URL(raw);
     if (!/^https?:$/i.test(parsed.protocol)) return '';
+    TRACKING_PARAMS.forEach((p) => parsed.searchParams.delete(p));
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
     const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
-    return `${host}${path}`;
+    const query = parsed.searchParams.toString().toLowerCase();
+    return query ? `${host}${path}?${query}` : `${host}${path}`;
   } catch {
     return '';
   }

@@ -4,7 +4,7 @@ import { UNIVERSAL_SKILLS } from './careers';
 
 const SKILL_TAXONOMY = UNIVERSAL_SKILLS;
 
-// Longest terms first so "Kotlin Coroutines" wins over "Kotlin" and "Coroutines".
+// Longest terms first so multi-word skills win over shorter substrings.
 const TERMS = [...SKILL_TAXONOMY].sort((a, b) => b.length - a.length);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -103,8 +103,8 @@ export function optimizeResumeWithKeywords(resume: ResumeVersion, keywords: stri
 export function coverLetter(profile: Profile, job: Job, tone: Tone, resume?: ResumeVersion): string {
   const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const matched = resume ? matchForJob(resume, job).matched.slice(0, 4) : [];
-  const fallbackSkills = resume?.skills.slice(0, 4) ?? ['Kotlin', 'Jetpack Compose'];
-  const skills = (matched.length ? matched : fallbackSkills).join(', ');
+  const fallbackSkills = resume?.skills.slice(0, 4) ?? [];
+  const skills = (matched.length ? matched : fallbackSkills).join(', ') || 'my core strengths';
   const y = profile.experienceYears;
   const focus = job.summary.charAt(0).toLowerCase() + job.summary.slice(1).replace(/\.$/, '');
   const highlights = resume
@@ -154,7 +154,7 @@ export function recruiterOutreach(profile: Profile, company: string, role: strin
     portal,
     email: profile.email,
     phone: profile.phone,
-    github: profile.portfolioUrl,
+    portfolio: profile.portfolioUrl,
   };
   return OUTREACH_TEMPLATE.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match);
 }
@@ -177,7 +177,7 @@ export function analyzeInterviewAnswer(q: InterviewQuestion, answer: string): In
   const words = text ? text.split(/\s+/).length : 0;
   const hit = q.keyPoints.filter((k) => lower.includes(k.toLowerCase()));
   const missed = q.keyPoints.filter((k) => !lower.includes(k.toLowerCase()));
-  const hasMetric = /\d+\s?(%|x|ms|s|m|k|m\+|users|screens|days)/i.test(text);
+  const hasMetric = /\d+\s?(%|x|ms|s|m|k|users|clients|patients|customers|projects|days)/i.test(text);
   const starWords = ['situation', 'task', 'action', 'result', 'when', 'led', 'built', 'owned', 'impact', 'outcome', 'decided', 'measured'];
   const starHits = starWords.filter((w) => lower.includes(w));
   const keyRatio = q.keyPoints.length ? hit.length / q.keyPoints.length : 0;
@@ -187,12 +187,12 @@ export function analyzeInterviewAnswer(q: InterviewQuestion, answer: string): In
   const raw = 2.5 + keyRatio * 4 + structureBonus * 1.5 + metricBonus * 1 + lengthFactor * 1;
   const score = Math.max(2, Math.min(9.7, Math.round(raw * 10) / 10));
 
-  const quality = score >= 8 ? 'Strong architecture' : score >= 6.5 ? 'Solid, add specifics' : score >= 5 ? 'Good direction' : 'Needs more depth';
+  const quality = score >= 8 ? 'Strong answer' : score >= 6.5 ? 'Solid, add specifics' : score >= 5 ? 'Good direction' : 'Needs more depth';
   const delivery = words < 25 ? 'Too short — add an example' : words > 190 ? 'Detailed — tighten pacing' : q.coachFocus === 'Behavioral (STAR)' && starHits.length < 2 ? 'Add STAR structure' : 'Concise & structured';
 
   let strengths = hit.length
     ? `Great call covering ${hit.slice(0, 4).join(', ')}.`
-    : 'Clear first sentence. Anchor it with concrete architecture choices.';
+    : 'Clear opening. Anchor it with a concrete example from your experience.';
   if (hasMetric) strengths += ' Your use of measurable impact makes the answer credible.';
   if (q.coachFocus === 'Behavioral (STAR)' && starHits.length >= 2) strengths += ' The situation-to-result arc is easy to follow.';
 
@@ -239,7 +239,8 @@ export interface AssistantContext {
   profile: Profile;
   resume: ResumeVersion;
   jobs: Job[];
-  pipeline: Array<{ jobId?: string; company: string; role: string; stage: string; noReply?: boolean; closed?: boolean }>;
+  pipeline: Array<{ jobId?: string; company: string; role: string; stage: string; closed?: boolean }>;
+  dueFollowUps?: Array<{ company: string; role: string }>;
   roadmapDone: string[];
   interviewCount: number;
 }
@@ -263,7 +264,7 @@ export function localAssistantReply(question: string, ctx: AssistantContext): st
     const m = matchForJob(ctx.resume, target);
     return m.missing.length
       ? `Your resume "${ctx.resume.name}" is at ${m.score}% ATS match for ${target.title} at ${target.company}.\n\nMatched: ${m.matched.join(', ') || 'none yet'}.\nMissing: ${m.missing.join(', ')}.\n\nAdd ${m.missing.slice(0, 2).join(' and ')} to your summary to reach 100%. Open Resume → ATS Optimizer to apply it in one click.`
-      : `Your resume "${ctx.resume.name}" matches 100% of the detected keywords for ${target.title} at ${target.company}. Strong coverage — now tailor the cover letter and prepare for the system design round.`;
+      : `Your resume "${ctx.resume.name}" matches 100% of the detected keywords for ${target.title} at ${target.company}. Strong coverage — now tailor the cover letter and practice your interview answers.`;
   }
 
   if (/(roadmap|learn|next step|skill|milestone|course)/.test(q)) {
@@ -274,7 +275,7 @@ export function localAssistantReply(question: string, ctx: AssistantContext): st
     return `You are ${done}/${track.milestones.length} through the ${track.label} roadmap.\n\nNext recommended action: ${next.title} (${next.duration}).\n• ${next.detail}\n• Project: ${next.project}\n\nOpen Career Roadmap and press Start to mark progress.`;
   }
 
-  if (/(interview|mock|prep|question|behavioral|system design|kotlin compose)/.test(q)) {
+  if (/(interview|mock|prep|question|behavioral|case)/.test(q)) {
     const focus: CoachFocus = /behavioral|\bstar\b/.test(q) ? 'Behavioral (STAR)' : /case|problem/.test(q) ? 'Problem Solving & Cases' : 'Core Role Skills';
     const qs = questionsForFocus(focus);
     const pick = qs[ctx.interviewCount % qs.length];
@@ -286,8 +287,8 @@ export function localAssistantReply(question: string, ctx: AssistantContext): st
     const active = ctx.pipeline.filter((p) => !p.closed).length;
     const interviews = ctx.pipeline.filter((p) => p.stage === 'Interview').length;
     const offers = ctx.pipeline.filter((p) => p.stage === 'Offer').length;
-    const pending = ctx.pipeline.filter((p) => p.noReply).map((p) => `${p.company} (${p.role})`);
-    return `You have ${total} tracked applications: ${active} active, ${interviews} in interview, ${offers} offer.\n\n${pending.length ? `Follow-up needed: ${pending.join(', ')} — open the role and use Draft Follow-Up.` : 'No silent applications right now. Keep stages updated in Universal Pipeline.'}`;
+    const pending = (ctx.dueFollowUps ?? []).map((p) => `${p.company} (${p.role})`);
+    return `You have ${total} tracked applications: ${active} active, ${interviews} in interview, ${offers} offer.\n\n${pending.length ? `Follow-up needed: ${pending.join(', ')} — open the role and use Draft Follow-Up.` : 'No overdue follow-ups right now. Keep stages updated in Applications.'}`;
   }
 
   if (/(job|role|search|hiring|remote|salary|open)/.test(q)) {
@@ -305,5 +306,5 @@ export function localAssistantReply(question: string, ctx: AssistantContext): st
     return 'Open Cover Letter Generator to draft a role-tailored letter in three tones: Executive & Concise, Technical Deep-Dive or Warm & Founder-Direct. For recruiter messages, open any company page from a job and use the Outreach Template.';
   }
 
-  return `I can help with four things right now:\n• ATS match — "How does my resume match ${sampleCompany}?"\n• Job search — "Find remote ${ctx.profile.targetRole} roles"\n• Roadmap — "What is my next step?"\n• Interviews — "Start a system design mock"\n\nYou are tracking ${ctx.pipeline.length} applications with "${ctx.resume.name}" as your active resume.`;
+  return `I can help with four things right now:\n• ATS match — "How does my resume match ${sampleCompany}?"\n• Job search — "Find remote ${ctx.profile.targetRole || 'open'} roles"\n• Roadmap — "What is my next step?"\n• Interviews — "Start a mock interview"\n\nYou are tracking ${ctx.pipeline.length} applications with "${ctx.resume.name}" as your active resume.`;
 }

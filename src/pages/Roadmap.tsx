@@ -184,7 +184,7 @@ export default function Roadmap() {
             <span className="h3">Want a different path?</span>
             <span className="tag peri">Profile</span>
           </div>
-          <p className="small muted mt-8">Your roadmap follows the quick-start track in your profile: Mobile / Android, Product Lead, AI / ML or Frontend / Design Systems.</p>
+          <p className="small muted mt-8">Your roadmap adapts to the career field in your profile across Business, Healthcare, Marketing, Finance, Design, Tech, Education, and Retail &amp; Hospitality.</p>
           <Link to="/profile" className="btn btn-outline btn-sm mt-12">Change track <span className="ms sm">arrow_forward</span></Link>
         </section>
       </div>

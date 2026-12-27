@@ -14,10 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Install
         run: npm ci
       - name: Typecheck
@@ -31,8 +33,6 @@ jobs:
       - name: Extension zip
         run: npm run extension:zip
       - name: Sync & build Android foss
-        env:
-          ANDROID_HOME: ${{ github.workspace }}/../android-sdk
         run: |
           npm run android:sync:foss
           cd android && ./gradlew assembleFossDebug

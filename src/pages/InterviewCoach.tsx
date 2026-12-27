@@ -27,8 +27,8 @@ export default function InterviewCoach() {
 
   const contextJob = jobById(interview.jobId) ?? jobById(state.savedJobIds[0]) ?? jobs[0];
   const questions = useMemo(
-    () => interviewQuestionsForJob(contextJob ?? null, interview.focus),
-    [contextJob, interview.focus],
+    () => interviewQuestionsForJob(contextJob ?? null, interview.focus, state.profile.careerField),
+    [contextJob, interview.focus, state.profile.careerField],
   );
   const q = questions[interview.qIndex % questions.length];
   const answer = interview.answers[q.id] ?? '';

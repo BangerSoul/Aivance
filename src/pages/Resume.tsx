@@ -5,12 +5,14 @@ import { analyzeMatch, jobText, optimizeResumeWithKeywords, optimizeSummary } fr
 import { askRemoteAI, isRemoteConfigured, askManagedAI } from '../lib/ai';
 import { importResumeFile } from '../lib/resumeImport';
 import { printResume } from '../components/ui';
+import AuthModal from '../components/AuthModal';
+import UpgradeModal from '../components/UpgradeModal';
 import type { ResumeVersion } from '../types';
 
 type Tab = 'ats' | 'versions' | 'editor';
 
 export default function Resume() {
-  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, quota, canUseManagedAI, consumeManagedAI } = useStore();
+  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, quota, canUseManagedAI, consumeManagedAI, authUser } = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('ats');
   const [jobId, setJobId] = useState('');
@@ -18,6 +20,8 @@ export default function Resume() {
   const [optimizing, setOptimizing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [draft, setDraft] = useState<ResumeVersion>(activeResume);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -114,6 +118,9 @@ export default function Resume() {
         note = 'Summary optimized with managed AI';
       } else if (managed.error === 'QUOTA_EXCEEDED') {
         note = 'Free quota reached — using local engine';
+        setUpgradeOpen(true);
+      } else if (managed.error === 'HTTP 401' || managed.error === 'Cloud not configured') {
+        if (!authUser) setAuthOpen(true);
       }
     }
     if (isRemoteConfigured(state.settings) && note === 'Summary optimized with local engine') {
@@ -160,6 +167,7 @@ export default function Resume() {
   };
 
   return (
+    <>
     <div className="stack-lg">
       <div className="row between wrap">
         <div className="tabs">
@@ -406,5 +414,8 @@ export default function Resume() {
         </div>
       ) : null}
     </div>
+    <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+    <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+    </>
   );
 }

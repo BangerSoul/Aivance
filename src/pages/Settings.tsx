@@ -7,6 +7,8 @@ import { PROVIDERS, askRemoteAI, isRemoteConfigured, providerInfo } from '../lib
 import { syncedAgo } from '../lib/liveJobs';
 import { requestNotificationPermission } from '../lib/notifications';
 import { Modal } from '../components/ui';
+import AuthModal from '../components/AuthModal';
+import UpgradeModal from '../components/UpgradeModal';
 import type { AIProvider } from '../types';
 
 type Section = 'general' | 'ai' | 'tracking' | 'portals' | 'privacy';
@@ -20,12 +22,14 @@ const SECTIONS: Array<{ id: Section; label: string; icon: string }> = [
 ];
 
 export default function Settings() {
-  const { state, updateSettings, resetAll, notify, jobs, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs } = useStore();
+  const { state, updateSettings, resetAll, notify, jobs, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs, authUser, signOut } = useStore();
   const navigate = useNavigate();
   const s = state.settings;
   const [section, setSection] = useState<Section>('general');
   const [testing, setTesting] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const country = countryByCode(s.countryCode);
   const info = providerInfo(s.aiProvider);
 
@@ -264,6 +268,18 @@ export default function Settings() {
               <span className="ms sm">info</span>
               <span>Inbox OAuth and inbox scanning need a backend service and are not connected here. Use the Android share target or the browser extension to save a job as Applied, or use Confirm Apply on a job. Live job feeds refresh from the Jobs page.</span>
             </div>
+            <section className="card tight mt-12">
+              <div className="h3">Account &amp; Cloud Sync</div>
+              <p className="small muted mt-4">{authUser ? `Signed in as ${authUser.email}` : 'Guest mode — data stays on this device.'}</p>
+              <div className="row wrap mt-8">
+                {authUser ? (
+                  <button className="btn btn-outline btn-sm" onClick={() => { void signOut(); notify('Signed out'); }}>Sign out</button>
+                ) : (
+                  <button className="btn btn-primary btn-sm" onClick={() => setAuthOpen(true)}>Sign in</button>
+                )}
+                <button className="btn btn-outline btn-sm" onClick={() => setUpgradeOpen(true)}>Upgrade</button>
+              </div>
+            </section>
           </section>
           <div className="stack">
             <section className="card tight">
@@ -346,6 +362,10 @@ export default function Settings() {
         </div>
       ) : null}
 
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
       <Modal
         open={resetOpen}
         onClose={() => setResetOpen(false)}

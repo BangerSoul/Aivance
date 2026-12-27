@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { handleOAuthCallback } from '../lib/auth';
 import { useStore } from '../lib/store';
@@ -9,10 +10,14 @@ export default function AuthCallback() {
 
   useEffect(() => {
     const url = window.location.href;
-    void handleOAuthCallback(url).then(() => {
-      // Give Supabase a moment to update the session.
-      setTimeout(() => navigate('/', { replace: true }), 300);
-    });
+    if (Capacitor.isNativePlatform()) {
+      void handleOAuthCallback(url).then(() => {
+        setTimeout(() => navigate('/', { replace: true }), 300);
+      });
+    } else {
+      // On web, Supabase detects the session from the URL automatically.
+      setTimeout(() => navigate('/', { replace: true }), 800);
+    }
   }, [navigate]);
 
   useEffect(() => {

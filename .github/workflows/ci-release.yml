@@ -1,0 +1,42 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build foss
+        run: npm run build:foss
+      - name: Build pro
+        run: npm run build:pro
+      - name: Extension zip
+        run: npm run extension:zip
+      - name: Sync & build Android foss
+        env:
+          ANDROID_HOME: ${{ github.workspace }}/../android-sdk
+        run: |
+          npm run android:sync:foss
+          cd android && ./gradlew assembleFossDebug
+      - name: Sync & build Android pro
+        run: |
+          npm run android:sync:pro
+          cd android && ./gradlew assembleProDebug

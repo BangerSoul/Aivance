@@ -1,0 +1,8 @@
+[api]
+enabled = true
+
+[functions.ai-proxy]
+verify_jwt = true
+
+[functions.job-import]
+verify_jwt = true

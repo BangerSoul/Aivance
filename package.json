@@ -1,22 +1,37 @@
 {
   "name": "aivance",
   "private": true,
-  "version": "1.4.2",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
+    "build:foss": "VITE_EDITION=foss tsc -b && VITE_EDITION=foss vite build",
+    "build:pro": "VITE_EDITION=pro tsc -b && VITE_EDITION=pro vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
+    "android:sync:foss": "npm run build:foss && cap sync android",
+    "android:sync:pro": "npm run build:pro && cap sync android",
+    "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:apk:foss": "npm run android:sync:foss && cd android && ./gradlew assembleFossDebug",
+    "android:apk:pro": "npm run android:sync:pro && cd android && ./gradlew assembleProDebug",
+    "android:release:foss": "npm run android:sync:foss && cd android && ./gradlew assembleFossRelease",
+    "android:release:pro": "npm run android:sync:pro && cd android && ./gradlew assembleProRelease",
+    "extension:zip": "node scripts/pack-extension.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.1.0",
+    "@capacitor/browser": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/local-notifications": "^7.0.7",
     "@fontsource-variable/instrument-sans": "^5.2.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
     "@fontsource/spline-sans-mono": "^5.2.0",
+    "@supabase/supabase-js": "^2.45.0",
     "material-symbols": "^0.30.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
@@ -25,10 +40,16 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.0.0",
+    "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^25.0.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^2.1.0"
   }
 }

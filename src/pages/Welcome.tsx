@@ -4,7 +4,7 @@ import { Brand } from '../components/Logo';
 import { useStore } from '../lib/store';
 import { LANGS } from '../lib/i18n';
 import { APP_VERSION, COUNTRIES } from '../data/seed';
-import { CAREER_FIELDS } from '../lib/careers';
+import { CAREER_FIELDS, FIELD_ROLE_PRESETS } from '../lib/careers';
 import { PROVIDERS, providerInfo } from '../lib/ai';
 import type { AIProvider, CareerField } from '../types';
 
@@ -21,6 +21,10 @@ export default function Welcome() {
   const [name, setName] = useState(state.profile.name);
   const [targetRole, setTargetRole] = useState(state.profile.targetRole);
   const [track, setTrack] = useState<CareerField>(state.profile.careerField);
+  const pickTrack = (id: CareerField) => {
+    setTrack(id);
+    if (!targetRole.trim()) setTargetRole(FIELD_ROLE_PRESETS[id][0]);
+  };
   const [skills, setSkills] = useState(state.profile.skills.join(', '));
   const [provider, setProvider] = useState<AIProvider>(state.settings.aiProvider);
   const [key, setKey] = useState(state.settings.aiKey);
@@ -186,7 +190,7 @@ export default function Welcome() {
                   <span className="field-label">Quick-Start Track</span>
                   <div className="grid g2" style={{ gap: 10 }}>
                     {TRACKS.map((tr) => (
-                      <button key={tr.id} className={`track-tile ${track === tr.id ? 'active' : ''}`} onClick={() => setTrack(tr.id)}>
+                      <button key={tr.id} className={`track-tile ${track === tr.id ? 'active' : ''}`} onClick={() => pickTrack(tr.id)}>
                         <b>{tr.label}</b>
                         <span>{tr.desc}</span>
                       </button>

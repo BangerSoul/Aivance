@@ -12,15 +12,15 @@ export const CAREER_STAGES: { id: CareerStage; label: string }[] = [
   { id: 'switcher', label: 'Career Switcher' },
 ];
 
-export const CAREER_FIELDS: { id: CareerField; label: string }[] = [
-  { id: 'business', label: 'Business, Consulting & Management' },
-  { id: 'healthcare', label: 'Healthcare, Nursing & Clinical' },
-  { id: 'marketing', label: 'Marketing, Growth & Sales' },
-  { id: 'finance', label: 'Finance, Accounting & Operations' },
-  { id: 'design', label: 'Design, Media & Creative' },
-  { id: 'tech', label: 'Software, Data & Engineering' },
-  { id: 'education', label: 'Education, Research & Academia' },
-  { id: 'hospitality', label: 'Retail, Hospitality & Services' },
+export const CAREER_FIELDS: { id: CareerField; label: string; desc: string }[] = [
+  { id: 'business', label: 'Business, Consulting & Management', desc: 'Strategy, operations, product and leadership roles.' },
+  { id: 'healthcare', label: 'Healthcare, Nursing & Clinical', desc: 'Clinical, admin and research roles in health.' },
+  { id: 'marketing', label: 'Marketing, Growth & Sales', desc: 'Brand, content, growth and sales roles.' },
+  { id: 'finance', label: 'Finance, Accounting & Operations', desc: 'Analysis, accounting, audit and risk roles.' },
+  { id: 'design', label: 'Design, Media & Creative', desc: 'UX, UI, graphic and motion design roles.' },
+  { id: 'tech', label: 'Software, Data & Engineering', desc: 'Engineering, data and infrastructure roles.' },
+  { id: 'education', label: 'Education, Research & Academia', desc: 'Teaching, research and academic roles.' },
+  { id: 'hospitality', label: 'Retail, Hospitality & Services', desc: 'Retail, service and customer success roles.' },
 ];
 
 export const FIELD_ROLE_PRESETS: Record<CareerField, string[]> = {

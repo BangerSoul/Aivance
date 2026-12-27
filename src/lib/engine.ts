@@ -63,6 +63,29 @@ export function matchForJob(resume: ResumeVersion, job: Job): MatchResult {
   return analyzeMatch(resume, jobText(job));
 }
 
+export interface SkillGap {
+  skill: string;
+  jobCount: number;
+  totalJobs: number;
+  jobs: string[];
+}
+
+/** Rank skills missing from the active resume across saved jobs, most-wanted first. */
+export function skillGapFromJobs(resume: ResumeVersion, jobs: Job[]): SkillGap[] {
+  const counts = new Map<string, { count: number; jobs: string[] }>();
+  for (const job of jobs) {
+    for (const skill of matchForJob(resume, job).missing) {
+      const entry = counts.get(skill) ?? { count: 0, jobs: [] };
+      entry.count += 1;
+      entry.jobs.push(job.title);
+      counts.set(skill, entry);
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([skill, v]) => ({ skill, jobCount: v.count, totalJobs: jobs.length, jobs: v.jobs }))
+    .sort((a, b) => b.jobCount - a.jobCount || a.skill.localeCompare(b.skill));
+}
+
 export function optimizeSummary(resume: ResumeVersion, jd: string, years: number, jobTitle?: string): string {
   const m = analyzeMatch(resume, jd);
   const role = jobTitle ?? resume.role;

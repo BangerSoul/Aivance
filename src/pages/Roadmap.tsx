@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { ROADMAPS, countryByCode } from '../data/seed';
+import { skillGapFromJobs } from '../lib/engine';
 
 export default function Roadmap() {
-  const { state, toggleMilestone, notify } = useStore();
-  const { profile, roadmapDone } = state;
+  const { state, toggleMilestone, notify, jobById } = useStore();
+  const { profile, roadmapDone, savedJobIds, activeResumeId } = state;
+  const activeResume = state.resumes.find((r) => r.id === activeResumeId) ?? state.resumes[0];
+  const savedJobs = savedJobIds.map((id) => jobById(id)).filter((j): j is any => Boolean(j));
+  const gaps = skillGapFromJobs(activeResume, savedJobs);
   const track = ROADMAPS[profile.careerField];
   const country = countryByCode(profile.countryCode);
   const doneCount = track.milestones.filter((m) => roadmapDone.includes(m.id)).length;
@@ -120,6 +124,31 @@ export default function Roadmap() {
             );
           })}
         </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head wrap">
+          <h2>Skill gaps from saved jobs</h2>
+          <span className="chip teal sm">{savedJobs.length} saved</span>
+        </div>
+        {savedJobs.length === 0 ? (
+          <p className="small muted mt-8">Save roles on the Jobs page to see the skills you should learn next.</p>
+        ) : gaps.length === 0 ? (
+          <p className="small muted mt-8">Your active resume already covers every detected skill in your saved roles. Great match!</p>
+        ) : (
+          <div className="stack-sm mt-12">
+            {gaps.slice(0, 12).map((g) => (
+              <div key={g.skill} className="row between wrap" style={{ gap: 8 }}>
+                <div className="grow">
+                  <div className="small strong">{g.skill}</div>
+                  <div className="tiny muted">Needed in {g.jobCount} of {g.totalJobs} saved role{g.totalJobs === 1 ? '' : 's'}</div>
+                </div>
+                <span className="chip mint sm">Learn next</span>
+              </div>
+            ))}
+            <p className="tiny muted mt-8">Add these skills to your resume or pick a milestone above to close the gaps.</p>
+          </div>
+        )}
       </section>
 
       <div className="grid g2">

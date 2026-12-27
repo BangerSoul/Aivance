@@ -68,7 +68,7 @@ export default function Home() {
             <div className="grow">
               <span className="tag mint">CAREER SCORE</span>
               <h2>{profile.targetRole.replace(/ Engineer| Developer/, '')} Readiness</h2>
-              <p>Strong Compose &amp; Kotlin base. One targeted ATS tweak unlocks higher-tier Staff &amp; Principal matches across {country.name} &amp; Remote.</p>
+              <p>{profile.skills.slice(0, 2).join(' & ') || 'Your skills'} base. One targeted ATS tweak unlocks higher-tier matches across {country.name} &amp; Remote.</p>
             </div>
             <Ring value={careerScore} size={104} />
           </div>

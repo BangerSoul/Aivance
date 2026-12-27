@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShareTargetPlugin.class);
         super.onCreate(savedInstanceState);
+        createNotificationChannel();
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
             ViewCompat.setOnApplyWindowInsetsListener(webView, (v, windowInsets) -> {
@@ -79,6 +80,17 @@ public class MainActivity extends BridgeActivity {
         intent.removeExtra(Intent.EXTRA_SUBJECT);
         setIntent(intent);
         ShareTargetPlugin.deliver(payload);
+    }
+
+    private void createNotificationChannel() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            android.app.NotificationManager manager = (android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+            if (manager == null) return;
+            android.app.NotificationChannel channel = new android.app.NotificationChannel(
+                "aivance_reminders", "AiVance Reminders", android.app.NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Follow-up and interview reminders");
+            manager.createNotificationChannel(channel);
+        }
     }
 
     private void hideKeyboard() {

@@ -7,10 +7,15 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "ShareTarget")
 public class ShareTargetPlugin extends Plugin {
     private static ShareTargetPlugin instance;
+    private static String pendingText;
 
     @Override
     public void load() {
         instance = this;
+        if (pendingText != null && !pendingText.trim().isEmpty()) {
+            deliver(pendingText);
+            pendingText = null;
+        }
     }
 
     @Override
@@ -22,7 +27,9 @@ public class ShareTargetPlugin extends Plugin {
     }
 
     public static void deliver(String text) {
-        if (instance == null || text == null || text.trim().isEmpty()) {
+        if (text == null || text.trim().isEmpty()) return;
+        if (instance == null) {
+            pendingText = text;
             return;
         }
         JSObject data = new JSObject();

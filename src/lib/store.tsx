@@ -10,6 +10,7 @@ import { getSessionUser, onAuthStateChange, signOut as authSignOut } from './aut
 import { enqueueMutation, onSyncStatus, scheduleFlush } from './sync';
 import { loadLocalQuota, saveLocalQuota, computeQuotaDisplay, canUseManagedAI, consumeManagedAI } from './entitlements';
 import { registerDeepLinkHandler, handleOAuthCallback } from './auth';
+import { isNativeApp, showWebSavedSearchNotification, showNativeSavedSearchNotification } from './notifications';
 
 const uid = (prefix = 'id') => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const nowIso = () => new Date().toISOString();
@@ -29,6 +30,7 @@ function migrateLegacyState(raw: string): AppState {
     const settings = { ...base.settings, ...(saved.settings ?? {}) };
     if (!settings.resumeTemplate) settings.resumeTemplate = 'Corporate';
     if (settings.advancedAiEnabled === undefined) settings.advancedAiEnabled = false;
+    if (settings.savedSearchNotifications === undefined) settings.savedSearchNotifications = false;
     // migrate resumes ids to ensure strings
     const resumes = (saved.resumes?.length ? saved.resumes : base.resumes).map((r: any) => ({ ...r, id: r.id || uid('res'), updatedAt: r.updatedAt || nowIso(), syncStatus: 'local' }));
     const pipeline = (saved.pipeline ?? base.pipeline).map((p: any) => ({ ...p, id: p.id || uid('app'), createdAt: p.createdAt || nowIso(), updatedAt: p.updatedAt || nowIso(), syncStatus: 'local' }));
@@ -466,7 +468,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       totalNew += newIds.length;
       return { ...search, lastSeenIds: Array.from(new Set([...search.lastSeenIds, ...matches])) };
     });
-    if (totalNew > 0) notify(`${totalNew} new job${totalNew === 1 ? '' : 's'} match your saved searches`);
+    if (totalNew > 0) {
+      notify(`${totalNew} new job${totalNew === 1 ? '' : 's'} match your saved searches`);
+      if (state.settings.savedSearchNotifications) {
+        if (isNativeApp()) void showNativeSavedSearchNotification(totalNew);
+        else void showWebSavedSearchNotification(totalNew);
+      }
+    }
     if (updated.some((s, i) => s.lastSeenIds.length !== state.savedSearches[i].lastSeenIds.length)) {
       setState((prev) => ({ ...prev, savedSearches: updated }));
     }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { COUNTRIES, countryByCode } from '../data/seed';
 import { filterJobs, matchForJob } from '../lib/engine';
+import { requestNotificationPermission } from '../lib/notifications';
 import { daysAgo, syncedAgo } from '../lib/liveJobs';
 import type { Job } from '../types';
 
@@ -112,15 +113,31 @@ export default function Jobs() {
             <span className="label muted">SAVED SEARCH ALERTS</span>
             <h3 className="h3 mt-4">Get notified on new matches</h3>
           </div>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              saveSearch({ query, countryCode: countryCode || null, workplace, type, minAts, directOnly });
-              notify('Saved search alert added');
-            }}
-          >
-            <span className="ms sm">notifications_active</span> Save current search
-          </button>
+          <div className="row wrap" style={{ gap: 8 }}>
+            {state.settings.savedSearchNotifications ? (
+              <span className="chip emerald sm">Job alerts on</span>
+            ) : (
+              <button
+                className="btn btn-outline btn-sm"
+                onClick={async () => {
+                  const granted = await requestNotificationPermission();
+                  updateSettings({ savedSearchNotifications: granted });
+                  notify(granted ? 'Job alert notifications on' : 'Notifications are blocked. Allow them in your browser or Android settings.');
+                }}
+              >
+                <span className="ms sm">notifications</span> Enable job alerts
+              </button>
+            )}
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                saveSearch({ query, countryCode: countryCode || null, workplace, type, minAts, directOnly });
+                notify('Saved search alert added');
+              }}
+            >
+              <span className="ms sm">notifications_active</span> Save current search
+            </button>
+          </div>
         </div>
         {state.savedSearches.length ? (
           <div className="stack-sm mt-12">

@@ -7,6 +7,9 @@ const FUTURE_ID_BASE = 700_000_000;
 const FUTURE_ID_SPAN = 80_000_000;
 const NOW_ID_BASE = 800_000_000;
 const NOW_ID_SPAN = 80_000_000;
+const SEARCH_NOW_ID_BASE = 900_000_000;
+const SEARCH_NOW_ID_SPAN = 80_000_000;
+const SEARCH_DIGEST_ID = 950_000_001;
 
 function nativeRuntime(): { isNativePlatform?: () => boolean } | undefined {
   return (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -129,6 +132,81 @@ export async function showNativeFollowUpNotifications(reminders: FollowUpReminde
         schedule: { at: new Date(Date.now() + 2000) },
         extra: { applicationId: reminder.application.id },
       })),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function showWebSavedSearchNotification(count: number): Promise<boolean> {
+  if (isNativeApp() || count <= 0) return false;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+  const title = 'New jobs match your saved searches';
+  const body = `${count} new role${count === 1 ? '' : 's'} match your saved searches. Open AiVance to review.`;
+  const options: NotificationOptions = {
+    body,
+    tag: 'aivance-saved-search',
+    icon: './icons/icon-192.png',
+    badge: './icons/favicon-32.png',
+    data: { path: './#/jobs' },
+  };
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration) {
+        await registration.showNotification(title, options);
+        return true;
+      }
+    }
+    new Notification(title, options);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function showNativeSavedSearchNotification(count: number): Promise<boolean> {
+  if (!isNativeApp() || count <= 0) return false;
+  try {
+    const { LocalNotifications } = await localNotifications();
+    const permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== 'granted') return false;
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: notificationId('saved-search', SEARCH_NOW_ID_BASE, SEARCH_NOW_ID_SPAN),
+        title: 'New jobs match your saved searches',
+        body: `${count} new role${count === 1 ? '' : 's'} match your saved searches. Open AiVance to review.`,
+        schedule: { at: new Date(Date.now() + 2000) },
+        extra: { path: '/jobs', count },
+      }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncNativeSavedSearchDigest(enabled: boolean): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const { LocalNotifications } = await localNotifications();
+    const permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== 'granted') return false;
+    try { await LocalNotifications.cancel({ notifications: [{ id: SEARCH_DIGEST_ID }] }); } catch { /* noop */ }
+    if (!enabled) return true;
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(9, 0, 0, 0);
+    if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: SEARCH_DIGEST_ID,
+        title: 'Check new job matches',
+        body: 'Open AiVance to see new roles matching your saved searches.',
+        schedule: { at: next, repeats: true, every: 'day' },
+        extra: { path: '/jobs' },
+      }],
     });
     return true;
   } catch {

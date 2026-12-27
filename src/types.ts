@@ -157,6 +157,7 @@ export interface Settings {
   aiBaseUrl: string;
   extensionCapture: boolean;
   followUpNotifications: boolean;
+  savedSearchNotifications: boolean;
   followUpDays: number;
   portalSync: '6h' | 'Daily' | 'Manual';
   resumeTemplate: ResumeTemplateStyle;

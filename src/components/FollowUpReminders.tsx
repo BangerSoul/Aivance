@@ -28,8 +28,9 @@ export default function FollowUpReminders() {
     void (async () => {
       try {
         const { LocalNotifications } = await import('@capacitor/local-notifications');
-        const handle = await LocalNotifications.addListener('localNotificationActionPerformed', () => {
-          navigate('/pipeline');
+        const handle = await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+          const path = (event.notification.extra as { path?: string } | undefined)?.path;
+          navigate(path || '/pipeline');
         });
         if (cancelled) await handle.remove();
         else remove = () => handle.remove();

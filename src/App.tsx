@@ -4,6 +4,7 @@ import { StoreProvider, useStore } from './lib/store';
 import Layout from './components/Layout';
 import CaptureListener from './components/CaptureListener';
 import FollowUpReminders from './components/FollowUpReminders';
+import SavedSearchAlerts from './components/SavedSearchAlerts';
 import Welcome from './pages/Welcome';
 import Home from './pages/Home';
 import Jobs from './pages/Jobs';
@@ -69,6 +70,7 @@ export default function App() {
         <DeepLinkHandler />
         <CaptureListener />
         <FollowUpReminders />
+        <SavedSearchAlerts />
         <AppRoutes />
       </HashRouter>
     </StoreProvider>

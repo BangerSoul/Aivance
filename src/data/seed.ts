@@ -51,6 +51,7 @@ const DEFAULT_SETTINGS: Settings = {
   aiBaseUrl: '',
   extensionCapture: true,
   followUpNotifications: false,
+  savedSearchNotifications: false,
   followUpDays: 14,
   portalSync: '6h',
   resumeTemplate: 'Corporate',

@@ -61,6 +61,17 @@ export default function Settings() {
     notify(granted ? 'Follow-up notifications on' : 'Notifications are blocked. Allow them in your browser or Android settings.');
   };
 
+  const toggleSavedSearchNotifications = async (enabled: boolean) => {
+    if (!enabled) {
+      updateSettings({ savedSearchNotifications: false });
+      notify('Job alert notifications off');
+      return;
+    }
+    const granted = await requestNotificationPermission();
+    updateSettings({ savedSearchNotifications: granted });
+    notify(granted ? 'Job alert notifications on' : 'Notifications are blocked. Allow them in your browser or Android settings.');
+  };
+
   const exportData = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -261,6 +272,16 @@ export default function Settings() {
               </div>
               <label className="switch">
                 <input type="checkbox" checked={s.followUpNotifications} onChange={(e) => void toggleFollowUpNotifications(e.target.checked)} />
+                <span />
+              </label>
+            </div>
+            <div className="kv-row">
+              <div>
+                <div className="small strong">Saved Search Job Alerts</div>
+                <div className="tiny muted">Alert this device when new jobs match a saved search. Android uses local notifications. Web shows a browser notification while AiVance is open.</div>
+              </div>
+              <label className="switch">
+                <input type="checkbox" checked={s.savedSearchNotifications} onChange={(e) => void toggleSavedSearchNotifications(e.target.checked)} />
                 <span />
               </label>
             </div>

@@ -58,6 +58,11 @@ export function computeQuotaDisplay(q: LocalQuota): QuotaInfo {
   };
 }
 
+export function setPlan(plan: SubscriptionPlan): void {
+  const q = loadLocalQuota();
+  saveLocalQuota({ ...q, plan });
+}
+
 export function isPro(q: LocalQuota): boolean {
   return IS_FOSS ? true : q.plan === 'pro';
 }

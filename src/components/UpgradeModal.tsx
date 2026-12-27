@@ -1,12 +1,35 @@
+import { useEffect } from 'react';
 import { useStore } from '../lib/store';
+import { setPlan } from '../lib/entitlements';
 import { Modal } from './ui';
 
 export default function UpgradeModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { notify } = useStore();
+  const { notify, refreshQuota } = useStore();
+  const checkoutUrl = (import.meta.env.VITE_LEMONSQUEEZY_CHECKOUT_URL as string | undefined)?.trim() || '';
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const success = params.get('success') === 'true' || params.get('upgrade') === 'success';
+    if (success) {
+      setPlan('pro');
+      refreshQuota();
+      notify('Upgrade successful — you are now on Pro');
+      const url = new URL(window.location.href);
+      url.searchParams.delete('success');
+      url.searchParams.delete('upgrade');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, [notify, refreshQuota]);
+
   const handleUpgrade = () => {
-    notify('Upgrade flow opens your payment page. Configure LemonSqueezy/Razorpay to enable.');
+    if (checkoutUrl) {
+      window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      notify('Checkout URL not configured');
+    }
     onClose();
   };
+
   return (
     <Modal open={open} onClose={onClose} title="Upgrade to AiVance Pro">
       <div className="stack-sm">

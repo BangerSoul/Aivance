@@ -1,61 +1,35 @@
 # AiVance
 
-AiVance is a local-first career app for the web and Android. It helps you find jobs, manage your application pipeline, build and optimize resumes, write cover letters, prepare for interviews, and track follow-ups. All data stays on the device.
+AiVance is a cross-platform career platform for the web and Android. It helps you find jobs, manage your application pipeline, build and optimize resumes, write cover letters, prepare for interviews, and track follow-ups across all professions.
+
+Version 2.0.0. Data stays on the device and can sync to a Supabase account when you sign in.
 
 ## Summary
 
-- **Jobs** — search and browse roles, view job details, and capture applications from shared text or a browser extension.
-- **Pipeline** — track applications by stage (Discovery, Applied, Screening, Interview, Offer, Rejected), with follow-up reminders when a role has no reply after a configurable window.
-- **Resume** — import PDF or DOCX resumes, edit them, and score them for ATS keyword match.
+- **Jobs** — search and browse roles from live job feeds, view job details, and capture applications from shared text or a browser extension.
+- **Pipeline** — track applications by stage (Discovery, Applied, Screening, Interview, Offer), with follow-up reminders when a role has no reply after a configurable window.
+- **Resume** — import PDF or DOCX resumes, edit them, and score them for ATS keyword match. Managed AI tailoring is free for 3 applications per month.
 - **Cover letters** — generate cover letters from your active resume and a target job.
 - **Interview coach** — role-specific questions, a STAR story bank, and an answer bank per target job.
 - **Profile** — store skills, links, and contact details used across the app.
 - **Assistant** — in-app career assistant that runs on local data.
+- **Sync** — optional Supabase cloud sync with guest-to-account merge.
 - **Notifications** — web notifications while the app is open; Android local notifications for follow-ups.
 
-## Features
+## Editions
 
-- Local-first and offline-capable: no account or server required.
-- Real application capture from shared text and a browser extension deep link.
-- Resume import (PDF/DOCX) with structured parsing and profile hints.
-- ATS optimizer with missing-keyword detection and summary optimization.
-- Role-specific interview questions generated from the target job description.
-- Follow-up reminders with snooze and "mark replied" actions.
-- Android and web notification support.
-- Dark theme UI with a bottom navigation bar.
-
-## Screenshots
-
-### Web app
-
-| Home | Jobs |
-|---|---|
-| ![Web home](docs/screenshots/web-home.png) | ![Web jobs](docs/screenshots/web-jobs.png) |
-
-| Pipeline | Resume |
-|---|---|
-| ![Web pipeline](docs/screenshots/web-pipeline.png) | ![Web resume](docs/screenshots/web-resume.png) |
-
-| Interview coach |
-|---|
-| ![Web interview](docs/screenshots/web-interview.png) |
-
-### Android app
-
-| Home | Jobs |
-|---|---|
-| ![Android home](docs/screenshots/android-home.png) | ![Android jobs](docs/screenshots/android-jobs.png) |
-
-| Resume | Assistant |
-|---|---|
-| ![Android resume](docs/screenshots/android-resume.png) | ![Android assistant](docs/screenshots/android-assistant.png) |
+- `foss` flavor: F-Droid clean, no Google services, unlimited local tracking.
+- `pro` flavor: includes optional Google OAuth and upgrade flow.
 
 ## Tech stack
 
 - React 19, TypeScript, Vite
 - React Router
 - Capacitor 7 (Android)
-- pdfjs-dist (PDF import)
+- IndexedDB (idb) for local state
+- Supabase (auth, Postgres, edge functions) for optional cloud sync
+- pdfjs-dist and mammoth (resume import)
+- Vitest + Testing Library
 
 ## Getting started (development)
 
@@ -65,48 +39,52 @@ Requirements:
 
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
 The dev server runs at `http://127.0.0.1:5173`.
 
-## Build (web)
+## Environment
 
-```bash
-npm run build
-```
+Optional (for cloud sync and managed AI). See `.env.example`.
 
-Output goes to `dist/`.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `VITE_MANAGED_AI_URL`
+
+The app runs fully offline without these.
+
+## Scripts
+
+- `npm run dev` — start dev server
+- `npm run typecheck` — TypeScript check
+- `npm test` — run Vitest
+- `npm run build` — web build (pro)
+- `npm run build:foss` — web build (foss)
+- `npm run build:pro` — web build (pro)
+- `npm run extension:zip` — package browser extension
+- `npm run android:sync:foss` / `android:sync:pro` — sync Capacitor
+- `npm run android:apk` — build Android debug APK
 
 ## Android build
 
 Requirements:
 - Node.js 18 or newer
-- Java Development Kit (JDK) 17
-- Android SDK (platform tools, build tools, and an Android platform)
-- Gradle (bundled via the wrapper)
+- JDK 21
+- Android SDK
 
 ```bash
-npm run android:apk
+npm run android:sync:foss
+cd android && ./gradlew assembleFossDebug
 ```
 
-This builds the web app, syncs Capacitor, and assembles a debug APK at `android/app/build/outputs/apk/debug/app-debug.apk`.
+APK output: `android/app/build/outputs/apk/foss/debug/app-foss-debug.apk`.
 
-## Deployment
+## Supabase
 
-### Web deployment
+Apply `supabase/migrations/` and deploy `supabase/functions/` for cloud sync and managed AI quota.
 
-1. Run `npm run build`.
-2. Upload the contents of `dist/` to any static host (GitHub Pages, Netlify, Vercel, Cloudflare Pages, or an S3 bucket).
-3. Ensure the host serves `index.html` for client-side routes (SPA fallback) if needed.
+## License
 
-### Android deployment
-
-1. Run `npm run android:apk` for a debug build, or open `android/` in Android Studio to build a release AAB/APK.
-2. Sign the release build with your keystore.
-3. Upload the AAB to Google Play Console (or distribute the APK directly).
-
-### Environment
-
-No environment variables are required. The app runs fully offline.
-```
+See repository license.

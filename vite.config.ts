@@ -94,6 +94,41 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag !== 'aivance-saved-search') return;
+  event.waitUntil((async () => {
+    try {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('aivance_db', 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const state = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction('app_meta', 'readonly');
+          const req = tx.objectStore('app_meta').get('app_state_v2');
+          req.onsuccess = () => resolve(req.result && req.result.value ? req.result.value : req.result);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+      db.close();
+      const searches = (state && Array.isArray(state.savedSearches)) ? state.savedSearches : [];
+      if (searches.length === 0) return;
+      await self.registration.showNotification('Check new job matches', {
+        body: 'Open AiVance to see new roles matching your saved searches.',
+        tag: 'aivance-saved-search-periodic',
+        icon: './icons/icon-192.png',
+        badge: './icons/favicon-32.png',
+        data: { path: './#/jobs' },
+      });
+    } catch {
+      /* ignore: periodic sync is best-effort */
+    }
+  })());
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const path = (event.notification.data && event.notification.data.path) ? event.notification.data.path : './#/pipeline';

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Save to AiVance</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <img src="icons/icon-48.png" alt="" width="30" height="30" />
+      <div>
+        <h1>Save to AiVance</h1>
+        <p>Adds this job to Pipeline as Applied.</p>
+      </div>
+    </header>
+    <main>
+      <label>Role<input id="role" placeholder="Senior Android Engineer" autocomplete="off" /></label>
+      <label>Company<input id="company" placeholder="Acme" autocomplete="off" /></label>
+      <div class="row">
+        <label>Location<input id="location" placeholder="Remote / Bengaluru" autocomplete="off" /></label>
+        <label>Job URL<input id="url" placeholder="https://..." autocomplete="off" /></label>
+      </div>
+      <button id="save" class="primary" type="button">Save as Applied</button>
+      <p id="status" class="status" role="status"></p>
+      <details class="conn">
+        <summary>AiVance address</summary>
+        <label>Open AiVance at this address in this browser
+          <input id="appUrl" placeholder="http://127.0.0.1:4173/" autocomplete="off" />
+        </label>
+        <p class="hint">Default is the local preview server. Change it to your hosted AiVance address if you use one.</p>
+      </details>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

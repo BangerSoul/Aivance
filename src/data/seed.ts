@@ -68,6 +68,7 @@ export function createInitialStateClean(): AppState {
     profile: { ...DEFAULT_PROFILE },
     settings: { ...DEFAULT_SETTINGS },
     savedJobIds: [],
+    savedSearches: [],
     pipeline: [],
     resumes: [],
     activeResumeId: '',

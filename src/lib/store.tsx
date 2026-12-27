@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
-  AppState, ChatMessage, InterviewState, Job, PipelineApplication, Profile, ResumeVersion, SavedLetter, Settings, Stage, AuthUser, SyncState, QuotaInfo, CaptureDraft,
+  AppState, ChatMessage, InterviewState, Job, PipelineApplication, Profile, ResumeVersion, SavedLetter, Settings, Stage, AuthUser, SyncState, QuotaInfo, CaptureDraft, SavedSearch,
 } from '../types';
 import { createInitialState, createSampleState } from '../data/seed';
 import { fetchLiveJobs, jobsTtlMs, readJobsCache, writeJobsCache, type JobsSnapshot, type SourceResult } from './liveJobs';
+import { filterJobs } from './engine';
 import * as db from './db';
 import { getSessionUser, onAuthStateChange, signOut as authSignOut } from './auth';
 import { enqueueMutation, onSyncStatus, scheduleFlush } from './sync';
@@ -43,6 +44,7 @@ function migrateLegacyState(raw: string): AppState {
       profile,
       settings,
       savedJobIds: saved.savedJobIds ?? base.savedJobIds,
+      savedSearches: saved.savedSearches ?? base.savedSearches ?? [],
       pipeline,
       resumes,
       activeResumeId: saved.activeResumeId || (resumes[0]?.id ?? ''),
@@ -63,6 +65,8 @@ interface StoreActions {
   updateProfile: (patch: Partial<Profile>) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   toggleSaved: (jobId: string) => void;
+  saveSearch: (search: Omit<SavedSearch, 'id' | 'createdAt' | 'lastSeenIds'>) => void;
+  removeSearch: (id: string) => void;
   addApplication: (app: Omit<PipelineApplication, 'id' | 'createdAt' | 'updatedAt'>) => string;
   updateApplication: (id: string, patch: Partial<PipelineApplication>) => void;
   patchApplicationReminder: (id: string, patch: Pick<Partial<PipelineApplication>, 'followUpSnoozedUntil' | 'followUpNotifiedAt'>) => void;
@@ -251,6 +255,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       persist(next);
       return next;
     }),
+    saveSearch: (search) => setState((s) => {
+      const id = uid('search');
+      const rec: SavedSearch = { id, createdAt: nowIso(), lastSeenIds: [], ...search };
+      const next = { ...s, savedSearches: [rec, ...s.savedSearches] };
+      persist(next);
+      return next;
+    }),
+    removeSearch: (id) => setState((s) => {
+      const next = { ...s, savedSearches: s.savedSearches.filter((x) => x.id !== id) };
+      persist(next);
+      return next;
+    }),
     addApplication: (app) => {
       const id = uid('app');
       const now = nowIso();
@@ -435,6 +451,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (id?: string) => (id ? jobSnapshot.jobs.find((j) => j.id === id) : undefined),
     [jobSnapshot.jobs],
   );
+
+  // Saved search alerts: notify when new jobs match a saved search.
+  useEffect(() => {
+    if (!ready || !jobSnapshot.jobs.length || !state.savedSearches.length) return;
+    let totalNew = 0;
+    const updated = state.savedSearches.map((search) => {
+      const matches = filterJobs(
+        jobSnapshot.jobs,
+        { query: search.query, countryCode: search.countryCode, workplace: search.workplace, type: search.type, minAts: search.minAts, directOnly: search.directOnly, savedOnly: false, savedIdSet: new Set() },
+        activeResume,
+      ).map((r) => r.job.id);
+      const newIds = matches.filter((id) => !search.lastSeenIds.includes(id));
+      totalNew += newIds.length;
+      return { ...search, lastSeenIds: Array.from(new Set([...search.lastSeenIds, ...matches])) };
+    });
+    if (totalNew > 0) notify(`${totalNew} new job${totalNew === 1 ? '' : 's'} match your saved searches`);
+    if (updated.some((s, i) => s.lastSeenIds.length !== state.savedSearches[i].lastSeenIds.length)) {
+      setState((prev) => ({ ...prev, savedSearches: updated }));
+    }
+  }, [jobSnapshot.fetchedAt]);
 
   const value = useMemo<StoreValue>(() => ({
     state,

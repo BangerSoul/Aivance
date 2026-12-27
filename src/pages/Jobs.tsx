@@ -10,6 +10,7 @@ export default function Jobs() {
   const {
     state, activeResume, toggleSaved, updateSettings, notify,
     jobs, jobById, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs,
+    saveSearch, removeSearch,
   } = useStore();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -102,6 +103,40 @@ export default function Jobs() {
           </div>
         ) : (
           <p className="muted small mt-8">Bookmark live roles with the bookmark icon to build your deck.</p>
+        )}
+      </section>
+
+      <section className="card tight">
+        <div className="row between wrap">
+          <div>
+            <span className="label muted">SAVED SEARCH ALERTS</span>
+            <h3 className="h3 mt-4">Get notified on new matches</h3>
+          </div>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              saveSearch({ query, countryCode: countryCode || null, workplace, type, minAts, directOnly });
+              notify('Saved search alert added');
+            }}
+          >
+            <span className="ms sm">notifications_active</span> Save current search
+          </button>
+        </div>
+        {state.savedSearches.length ? (
+          <div className="stack-sm mt-12">
+            {state.savedSearches.map((s) => (
+              <div key={s.id} className="row between wrap" style={{ gap: 8 }}>
+                <span className="small">
+                  {s.query || 'All roles'} • {s.workplace} • {s.type} • {s.minAts}%+ {s.directOnly ? '• direct' : ''}
+                </span>
+                <button className="btn btn-ghost btn-sm" onClick={() => { removeSearch(s.id); notify('Saved search removed'); }}>
+                  <span className="ms sm">delete</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="small muted mt-8">Save a search to get alerts when new jobs match.</p>
         )}
       </section>
 

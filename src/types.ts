@@ -194,10 +194,23 @@ export interface InterviewState {
   savedAnswers?: SavedAnswer[];
 }
 
+export interface SavedSearch {
+  id: string;
+  query: string;
+  countryCode: string | null;
+  workplace: string;
+  type: string;
+  minAts: number;
+  directOnly: boolean;
+  createdAt: string;
+  lastSeenIds: string[];
+}
+
 export interface AppState {
   profile: Profile;
   settings: Settings;
   savedJobIds: string[];
+  savedSearches: SavedSearch[];
   pipeline: PipelineApplication[];
   resumes: ResumeVersion[];
   activeResumeId: string;

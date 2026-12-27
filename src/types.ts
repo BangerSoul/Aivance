@@ -1,10 +1,24 @@
+import type { CareerField, CareerStage, ResumeTemplateStyle } from './lib/careers';
+export type { CareerField, CareerStage, ResumeTemplateStyle } from './lib/careers';
+
 export type Stage = 'Discovery' | 'Applied' | 'Screening' | 'Interview' | 'Offer';
 export type Workplace = 'Remote' | 'Hybrid' | 'On-site';
 export type EmploymentType = 'Full-time' | 'Contract' | 'Internship' | 'Part-time';
-export type Track = 'mobile' | 'product' | 'ai' | 'frontend';
 export type Tone = 'executive' | 'technical' | 'warm';
 export type AIProvider = 'local' | 'groq' | 'gemini' | 'openai' | 'ollama';
-export type CoachFocus = 'System Design' | 'Behavioral (STAR)' | 'Kotlin & Compose';
+export type CoachFocus = 'Core Role Skills' | 'Behavioral (STAR)' | 'Problem Solving & Cases';
+export type Track = CareerField; // legacy alias
+export type SubscriptionPlan = 'free' | 'pro';
+export type SyncStatus = 'local' | 'pending' | 'synced';
+export type AuthProvider = 'google' | 'email';
+
+export interface SyncMeta {
+  id: string;
+  userId?: string;
+  updatedAt?: string;
+  deletedAt?: string;
+  syncStatus?: SyncStatus;
+}
 
 export interface Country {
   code: string;
@@ -44,6 +58,7 @@ export interface Job {
   summary: string;
   description: string;
   applyUrl: string;
+  category?: CareerField;
 }
 
 export interface ExperienceItem {
@@ -53,19 +68,17 @@ export interface ExperienceItem {
   bullets: string[];
 }
 
-export interface ResumeVersion {
-  id: string;
+export interface ResumeVersion extends SyncMeta {
   name: string;
   role: string;
   summary: string;
   skills: string[];
   experience: ExperienceItem[];
   education: string;
-  updatedAt: string;
+  template?: ResumeTemplateStyle;
 }
 
-export interface PipelineApplication {
-  id: string;
+export interface PipelineApplication extends SyncMeta {
   jobId?: string;
   jobUrl?: string;
   company: string;
@@ -80,8 +93,8 @@ export interface PipelineApplication {
   noReply?: boolean;
   followUpSnoozedUntil?: string;
   followUpNotifiedAt?: string;
+  interviewAt?: string;
   createdAt: string;
-  updatedAt: string;
 }
 
 export interface Milestone {
@@ -93,26 +106,22 @@ export interface Milestone {
   duration: string;
 }
 
-export interface SavedLetter {
-  id: string;
+export interface SavedLetter extends SyncMeta {
   jobId?: string;
   company: string;
   role: string;
   tone: Tone;
   content: string;
-  updatedAt: string;
 }
 
-export interface ChatMessage {
-  id: string;
+export interface ChatMessage extends SyncMeta {
   role: 'user' | 'assistant';
   content: string;
   ts: number;
   note?: string;
 }
 
-export interface InterviewLog {
-  id: string;
+export interface InterviewLog extends SyncMeta {
   questionId: string;
   score: number;
   ts: number;
@@ -123,16 +132,19 @@ export interface Profile {
   email: string;
   phone: string;
   targetRole: string;
-  track: Track;
+  careerStage: CareerStage;
+  careerField: CareerField;
   location: string;
   countryCode: string;
   skills: string[];
-  github: string;
+  portfolioUrl: string;
   linkedin: string;
   experienceYears: number;
   noticePeriod: string;
   workAuth: string;
   availability: string;
+  targetLocations: string[];
+  workModes: Workplace[];
 }
 
 export interface Settings {
@@ -143,27 +155,25 @@ export interface Settings {
   aiKey: string;
   aiModel: string;
   aiBaseUrl: string;
-  hideAds: boolean;
   extensionCapture: boolean;
   followUpNotifications: boolean;
   followUpDays: number;
   portalSync: '6h' | 'Daily' | 'Manual';
-  outreachProvider: 'Resend' | 'Gmail' | 'SMTP';
-  senderEmail: string;
+  resumeTemplate: ResumeTemplateStyle;
+  customSupabaseUrl?: string;
+  advancedAiEnabled: boolean;
+  countryCode2?: string;
 }
 
-export interface StarStory {
-  id: string;
+export interface StarStory extends SyncMeta {
   title: string;
   situation: string;
   task: string;
   action: string;
   result: string;
-  updatedAt: string;
 }
 
-export interface SavedAnswer {
-  id: string;
+export interface SavedAnswer extends SyncMeta {
   questionId: string;
   prompt: string;
   focus: CoachFocus;
@@ -171,7 +181,6 @@ export interface SavedAnswer {
   role: string;
   company: string;
   answer: string;
-  updatedAt: string;
 }
 
 export interface InterviewState {
@@ -197,4 +206,35 @@ export interface AppState {
   chat: ChatMessage[];
   interview: InterviewState;
   interviewLog: InterviewLog[];
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+export interface QuotaInfo {
+  plan: SubscriptionPlan;
+  used: number;
+  limit: number;
+  remaining: number;
+  periodMonth: string;
+  renewsAt?: string;
+}
+
+export interface SyncState {
+  status: 'guest' | 'saving' | 'synced' | 'offline' | 'error';
+  lastSyncedAt?: string;
+  error?: string;
+}
+
+export interface CaptureDraft {
+  role: string;
+  company: string;
+  location: string;
+  url: string;
+  salary?: string;
+  description?: string;
+  source?: string;
+  duplicateId?: string;
 }

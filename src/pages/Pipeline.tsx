@@ -170,6 +170,51 @@ export default function Pipeline() {
         </section>
       ) : null}
 
+      <section className="card" aria-label="Application funnel">
+        <div className="row between wrap">
+          <div>
+            <span className="label muted">APPLICATION FUNNEL</span>
+            <h2 className="h2 mt-4">Where applications stall</h2>
+          </div>
+          <span className="chip teal sm">{pipeline.length} total</span>
+        </div>
+        <div className="funnel mt-12">
+          {STAGES.map((stage, i) => {
+            const count = pipeline.filter((p) => p.stage === stage).length;
+            const prev = i > 0 ? pipeline.filter((p) => p.stage === STAGES[i - 1]).length : count;
+            const rate = prev > 0 ? Math.round((count / prev) * 100) : 0;
+            const width = pipeline.length > 0 ? Math.max(8, Math.round((count / Math.max(1, pipeline.length)) * 100)) : 8;
+            return (
+              <div key={stage} className="funnel-row" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+                <span className="small strong" style={{ width: 110 }}>{stage}</span>
+                <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, height: 24, overflow: 'hidden' }}>
+                  <div style={{ width: `${width}%`, height: '100%', background: 'var(--emerald)', borderRadius: 8, display: 'flex', alignItems: 'center', paddingLeft: 8 }}>
+                    <span className="tiny strong" style={{ color: '#fff' }}>{count}</span>
+                  </div>
+                </div>
+                {i > 0 ? <span className="tiny muted" style={{ width: 60, textAlign: 'right' }}>{rate}% conv.</span> : <span style={{ width: 60 }} />}
+              </div>
+            );
+          })}
+        </div>
+        {pipeline.length > 0 ? (
+          <p className="small muted mt-8">
+            Biggest drop: {
+              STAGES.reduce<{ stage: Stage; drop: number } | null>((best, stage, i) => {
+                if (i === 0) return best;
+                const prevCount = pipeline.filter((p) => p.stage === STAGES[i - 1]).length;
+                const cur = pipeline.filter((p) => p.stage === stage).length;
+                const drop = prevCount > 0 ? 1 - cur / prevCount : 0;
+                if (!best || drop > best.drop) return { stage, drop };
+                return best;
+              }, null)?.stage ?? STAGES[0]
+            } stage.
+          </p>
+        ) : (
+          <p className="small muted mt-8">Add applications to see your funnel.</p>
+        )}
+      </section>
+
       <div className="kanban" aria-label="Application board">
         {STAGES.map((stage) => {
           const items = pipeline.filter((p) => p.stage === stage);

@@ -2,15 +2,50 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { companyFromJobs, daysAgo } from '../lib/liveJobs';
-import { matchForJob, coverLetter } from '../lib/engine';
+import { matchForJob, coverLetter, jobText, optimizeSummary } from '../lib/engine';
+import { askManagedAI } from '../lib/ai';
 import { Modal, copyToClipboard, openExternal, printResume } from '../components/ui';
 import type { PipelineApplication } from '../types';
 
 export default function JobDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { state, activeResume, toggleSaved, addApplication, updateApplication, notify, jobs, jobById, jobsLoading } = useStore();
+  const { state, activeResume, toggleSaved, addApplication, updateApplication, notify, jobs, jobById, jobsLoading, addResume, setActiveResume, canUseManagedAI, consumeManagedAI } = useStore();
   const [modalOpen, setModalOpen] = useState(false);
+  const [tailoring, setTailoring] = useState(false);
+
+  const tailorResume = async () => {
+    if (!job) return;
+    setTailoring(true);
+    const jd = jobText(job);
+    const match = matchForJob(activeResume, job);
+    let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
+    const appKey = `${job.id}::tailor`;
+    if (canUseManagedAI(appKey)) {
+      const managed = await askManagedAI(
+        'resume_summary',
+        'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
+        `Rewrite this resume summary for the role "${job.title}" at ${job.company}.\nCurrent summary: ${activeResume.summary}\nJob description: ${jd}\nInclude missing keywords: ${match.missing.join(', ') || 'none'}.\nCandidate: ${state.profile.experienceYears}+ years, skills: ${activeResume.skills.join(', ')}.`,
+        appKey,
+      );
+      if (managed.text) {
+        summary = managed.text;
+        consumeManagedAI(appKey);
+      }
+    }
+    const newId = addResume({
+      name: `${job.company.split(' ')[0]} — Tailored`,
+      role: job.title,
+      summary,
+      skills: Array.from(new Set([...activeResume.skills, ...match.missing])),
+      experience: activeResume.experience.map((e) => ({ ...e, bullets: [...e.bullets] })),
+      education: activeResume.education,
+    });
+    setActiveResume(newId);
+    setTailoring(false);
+    notify(`Tailored resume created for ${job.title}`);
+    navigate('/resume');
+  };
 
   const job = jobById(id);
   const company = job ? companyFromJobs(jobs, job.companyId) : undefined;
@@ -199,6 +234,7 @@ export default function JobDetail() {
             </div>
             <hr className="divider" />
             <div className="row wrap">
+              <button className="btn btn-primary btn-sm" onClick={() => void tailorResume()} disabled={tailoring}><span className="ms sm">auto_fix_high</span> {tailoring ? 'Tailoring…' : 'Tailor resume'}</button>
               <button className="btn btn-teal btn-sm" onClick={() => navigate('/resume')}><span className="ms sm">fact_check</span> Check ATS Match</button>
               <button className="btn btn-primary btn-sm" onClick={() => navigate(`/cover-letter?job=${job.id}`)}><span className="ms sm">edit_document</span> Generate Cover Letter</button>
               <button className="btn btn-outline btn-sm" onClick={() => navigate(`/company/${company.id}`)}><span className="ms sm">group</span> Company &amp; Outreach</button>

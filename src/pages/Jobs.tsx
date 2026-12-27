@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { COUNTRIES, countryByCode } from '../data/seed';
-import { filterJobs, matchForJob } from '../lib/engine';
+import { filterJobs, matchForJob, jobText, optimizeSummary } from '../lib/engine';
+import { askManagedAI } from '../lib/ai';
 import { requestNotificationPermission } from '../lib/notifications';
 import { daysAgo, syncedAgo } from '../lib/liveJobs';
 import type { Job } from '../types';
@@ -11,8 +12,40 @@ export default function Jobs() {
   const {
     state, activeResume, toggleSaved, updateSettings, notify,
     jobs, jobById, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs,
-    saveSearch, removeSearch,
+    saveSearch, removeSearch, addResume, setActiveResume, canUseManagedAI, consumeManagedAI,
   } = useStore();
+  const [tailoringId, setTailoringId] = useState<string | null>(null);
+
+  const tailorForJob = async (job: Job) => {
+    setTailoringId(job.id);
+    const jd = jobText(job);
+    const match = matchForJob(activeResume, job);
+    let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
+    const appKey = `${job.id}::tailor`;
+    if (canUseManagedAI(appKey)) {
+      const managed = await askManagedAI(
+        'resume_summary',
+        'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
+        `Rewrite this resume summary for the role "${job.title}" at ${job.company}.\nCurrent summary: ${activeResume.summary}\nJob description: ${jd}\nInclude missing keywords: ${match.missing.join(', ') || 'none'}.\nCandidate: ${state.profile.experienceYears}+ years, skills: ${activeResume.skills.join(', ')}.`,
+        appKey,
+      );
+      if (managed.text) {
+        summary = managed.text;
+        consumeManagedAI(appKey);
+      }
+    }
+    const id = addResume({
+      name: `${job.company.split(' ')[0]} — Tailored`,
+      role: job.title,
+      summary,
+      skills: Array.from(new Set([...activeResume.skills, ...match.missing])),
+      experience: activeResume.experience.map((e) => ({ ...e, bullets: [...e.bullets] })),
+      education: activeResume.education,
+    });
+    setActiveResume(id);
+    setTailoringId(null);
+    notify(`Tailored resume created for ${job.title}`);
+  };
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [countryCode, setCountryCode] = useState('');
@@ -81,6 +114,9 @@ export default function Jobs() {
                 <div className="tiny muted">{selected.city}, {selected.country} • {selected.workplace}</div>
               </div>
               <button className="chip emerald" onClick={() => navigate(`/jobs/${selected.id}`)}>Open</button>
+              <button className="btn btn-primary btn-sm" onClick={() => void tailorForJob(selected)} disabled={tailoringId === selected.id}>
+                <span className="ms sm">auto_fix_high</span> {tailoringId === selected.id ? 'Tailoring…' : 'Tailor resume'}
+              </button>
             </div>
           ) : null}
         </div>

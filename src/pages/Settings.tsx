@@ -278,7 +278,7 @@ export default function Settings() {
             <div className="kv-row">
               <div>
                 <div className="small strong">Saved Search Job Alerts</div>
-                <div className="tiny muted">Alert this device when new jobs match a saved search. Android uses local notifications. On web, alerts fire while AiVance is open; supported browsers may also check in the background via periodic sync.</div>
+                <div className="tiny muted">Alert this device when new jobs match a saved search. Android uses local notifications. On web, alerts only run while AiVance is open.</div>
               </div>
               <label className="switch">
                 <input type="checkbox" checked={s.savedSearchNotifications} onChange={(e) => void toggleSavedSearchNotifications(e.target.checked)} />

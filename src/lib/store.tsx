@@ -1,40 +1,61 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
-  AppState, ChatMessage, InterviewState, Job, PipelineApplication, Profile, ResumeVersion, SavedLetter, Settings, Stage,
+  AppState, ChatMessage, InterviewState, Job, PipelineApplication, Profile, ResumeVersion, SavedLetter, Settings, Stage, AuthUser, SyncState, QuotaInfo, CaptureDraft,
 } from '../types';
-import { createInitialState } from '../data/seed';
+import { createInitialState, createSampleState } from '../data/seed';
 import { fetchLiveJobs, jobsTtlMs, readJobsCache, writeJobsCache, type JobsSnapshot, type SourceResult } from './liveJobs';
-
-const STORAGE_KEY = 'aivance.state.v1';
-
-function loadState(): AppState {
-  const base = createInitialState();
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return base;
-    const saved = JSON.parse(raw) as Partial<AppState>;
-    return {
-      ...base,
-      ...saved,
-      profile: { ...base.profile, ...(saved.profile ?? {}) },
-      settings: { ...base.settings, ...(saved.settings ?? {}) },
-      interview: { ...base.interview, ...(saved.interview ?? {}) },
-      resumes: (saved.resumes?.length ? saved.resumes : base.resumes).map((r) => (
-        r.name.includes('(Kiteworks)') ? { ...r, name: r.name.replace(/\s*\(Kiteworks\)/, '') } : r
-      )),
-      pipeline: saved.pipeline ?? base.pipeline,
-      savedJobIds: saved.savedJobIds ?? base.savedJobIds,
-      roadmapDone: saved.roadmapDone ?? base.roadmapDone,
-      letters: saved.letters ?? base.letters,
-      chat: saved.chat?.length ? saved.chat : base.chat,
-      interviewLog: saved.interviewLog ?? base.interviewLog,
-    };
-  } catch {
-    return base;
-  }
-}
+import * as db from './db';
+import { getSessionUser, onAuthStateChange, signOut as authSignOut } from './auth';
+import { enqueueMutation, onSyncStatus, scheduleFlush } from './sync';
+import { loadLocalQuota, saveLocalQuota, computeQuotaDisplay, canUseManagedAI, consumeManagedAI } from './entitlements';
+import { registerDeepLinkHandler, handleOAuthCallback } from './auth';
 
 const uid = (prefix = 'id') => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+const nowIso = () => new Date().toISOString();
+
+function migrateLegacyState(raw: string): AppState {
+  try {
+    const saved = JSON.parse(raw) as any;
+    const base = createInitialState();
+    // map track -> careerField
+    const trackMap: Record<string, any> = { mobile: 'tech', frontend: 'tech', ai: 'tech', product: 'business' };
+    const profile = { ...base.profile, ...(saved.profile ?? {}) };
+    if (saved.profile?.careerField) profile.careerField = trackMap[saved.profile.careerField] ?? profile.careerField ?? 'business';
+    if (!profile.careerStage) profile.careerStage = 'early';
+    if (!profile.targetLocations) profile.targetLocations = [];
+    if (!profile.workModes) profile.workModes = ['Remote'];
+    if (!profile.portfolioUrl) profile.portfolioUrl = saved.profile?.portfolioUrl ?? '';
+    const settings = { ...base.settings, ...(saved.settings ?? {}) };
+    if (!settings.resumeTemplate) settings.resumeTemplate = 'Corporate';
+    if (settings.advancedAiEnabled === undefined) settings.advancedAiEnabled = false;
+    // migrate resumes ids to ensure strings
+    const resumes = (saved.resumes?.length ? saved.resumes : base.resumes).map((r: any) => ({ ...r, id: r.id || uid('res'), updatedAt: r.updatedAt || nowIso(), syncStatus: 'local' }));
+    const pipeline = (saved.pipeline ?? base.pipeline).map((p: any) => ({ ...p, id: p.id || uid('app'), createdAt: p.createdAt || nowIso(), updatedAt: p.updatedAt || nowIso(), syncStatus: 'local' }));
+    const letters = (saved.letters ?? base.letters).map((l: any) => ({ ...l, id: l.id || uid('letter'), updatedAt: l.updatedAt || nowIso(), syncStatus: 'local' }));
+    const chat = (saved.chat?.length ? saved.chat : base.chat).map((c: any) => ({ ...c, id: c.id || uid('chat'), updatedAt: nowIso(), syncStatus: 'local' }));
+    const interview = { ...base.interview, ...(saved.interview ?? {}) };
+    if (interview.focus === 'System Design' || interview.focus === 'Kotlin & Compose') interview.focus = 'Core Role Skills';
+    const starStories = (interview.starStories ?? []).map((s: any) => ({ ...s, id: s.id || uid('star'), updatedAt: s.updatedAt || nowIso(), syncStatus: 'local' }));
+    const savedAnswers = (interview.savedAnswers ?? []).map((a: any) => ({ ...a, id: a.id || uid('ans'), updatedAt: a.updatedAt || nowIso(), syncStatus: 'local' }));
+    interview.starStories = starStories;
+    interview.savedAnswers = savedAnswers;
+    return {
+      profile,
+      settings,
+      savedJobIds: saved.savedJobIds ?? base.savedJobIds,
+      pipeline,
+      resumes,
+      activeResumeId: saved.activeResumeId || (resumes[0]?.id ?? ''),
+      roadmapDone: saved.roadmapDone ?? base.roadmapDone,
+      letters,
+      chat,
+      interview,
+      interviewLog: (saved.interviewLog ?? base.interviewLog).map((l: any) => ({ ...l, id: l.id || uid('log'), syncStatus: 'local', updatedAt: nowIso() })),
+    };
+  } catch {
+    return createInitialState();
+  }
+}
 
 const EMPTY_SNAPSHOT: JobsSnapshot = { fetchedAt: 0, jobs: [], sources: [] };
 
@@ -59,6 +80,20 @@ interface StoreActions {
   refreshJobs: () => Promise<void>;
   resetAll: () => void;
   notify: (text: string) => void;
+  // new
+  ready: boolean;
+  authUser: AuthUser | null;
+  syncStatus: SyncState['status'];
+  quota: QuotaInfo;
+  signInGoogle: () => Promise<void>;
+  sendMagicLink: (email: string) => Promise<{ error?: string }>;
+  verifyOtp: (email: string, token: string) => Promise<{ error?: string }>;
+  signOut: () => Promise<void>;
+  loadSampleProfile: (field?: any) => void;
+  addCapturedApplication: (draft: CaptureDraft, stage?: 'Discovery' | 'Applied') => string;
+  refreshQuota: () => void;
+  canUseManagedAI: (applicationKey: string) => boolean;
+  consumeManagedAI: (applicationKey: string) => void;
 }
 
 interface StoreValue extends StoreActions {
@@ -76,7 +111,8 @@ interface StoreValue extends StoreActions {
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(loadState);
+  const [state, setState] = useState<AppState>(createInitialState());
+  const [ready, setReady] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const [jobSnapshot, setJobSnapshot] = useState<JobsSnapshot>(() => readJobsCache() ?? EMPTY_SNAPSHOT);
@@ -84,14 +120,69 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [jobsError, setJobsError] = useState<string | null>(null);
   const jobsInFlight = useRef(false);
   const autoSyncStarted = useRef(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [syncStatusLocal, setSyncStatusLocal] = useState<SyncState['status']>('guest');
+  const [quota, setQuota] = useState<QuotaInfo>(() => computeQuotaDisplay(loadLocalQuota()));
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
+  // Hydrate from IndexedDB
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      /* storage full or unavailable: keep running in memory */
-    }
-  }, [state]);
+    let cancelled = false;
+    (async () => {
+      try {
+        await db.migrateLegacyIfNeeded();
+        const stored = await db.getAppState<AppState>();
+        if (stored) {
+          setState(stored);
+        } else {
+          const legacy = await db.getLegacyRaw();
+          if (legacy.state) {
+            const migrated = migrateLegacyState(legacy.state);
+            setState(migrated);
+            await db.setAppState(migrated);
+          }
+        }
+        const jobs = await db.getJobsCache<JobsSnapshot>();
+        if (jobs) setJobSnapshot(jobs);
+      } catch {
+        /* keep default */
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Persist state to IndexedDB on change
+  useEffect(() => {
+    if (!ready) return;
+    db.setAppState(state).catch(() => {});
+  }, [state, ready]);
+
+  // Auth listener
+  useEffect(() => {
+    registerDeepLinkHandler((url) => { void handleOAuthCallback(url); });
+    getSessionUser().then((u) => setAuthUser(u));
+    const unsub = onAuthStateChange((u) => {
+      setAuthUser(u);
+      if (u) {
+        // merge guest -> account
+        void (async () => {
+          await db.setAppState(stateRef.current);
+          const { flush } = await import('./sync');
+          await flush();
+        })();
+      }
+    });
+    const unsubSync = onSyncStatus((s) => setSyncStatusLocal(s));
+    return () => { unsub(); unsubSync(); };
+  }, []);
+
+  // Sync status initial guest
+  useEffect(() => {
+    if (!authUser) setSyncStatusLocal('guest');
+  }, [authUser]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -109,6 +200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const snapshot = await fetchLiveJobs();
       setJobSnapshot(snapshot);
       writeJobsCache(snapshot);
+      await db.setJobsCache(snapshot);
       const failed = snapshot.sources.filter((s) => !s.ok);
       if (failed.length) setJobsError(`Unavailable right now: ${failed.map((s) => s.name).join(', ')}.`);
     } catch {
@@ -120,12 +212,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     if (autoSyncStarted.current) return;
     autoSyncStarted.current = true;
     const { fetchedAt } = jobSnapshot;
-    // Auto-sync runs once per app start. Later refreshes use the refresh button or the schedule setting.
     if (!fetchedAt || Date.now() - fetchedAt > jobsTtlMs(state.settings.portalSync)) void refreshJobs();
-  }, []);
+  }, [ready]);
 
   const notify = useCallback((text: string) => {
     setToast(text);
@@ -133,78 +225,201 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
+  const persist = useCallback((next: AppState) => {
+    setState(next);
+    enqueueMutation('profiles', { id: 'profile', ...next.profile }).catch(() => {});
+    scheduleFlush();
+  }, []);
+
   const actions = useMemo<StoreActions>(() => ({
-    updateProfile: (patch) => setState((s) => ({ ...s, profile: { ...s.profile, ...patch } })),
-    updateSettings: (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })),
-    toggleSaved: (jobId) => setState((s) => ({
-      ...s,
-      savedJobIds: s.savedJobIds.includes(jobId) ? s.savedJobIds.filter((id) => id !== jobId) : [...s.savedJobIds, jobId],
-    })),
+    ready,
+    authUser,
+    syncStatus: authUser ? syncStatusLocal : 'guest',
+    quota,
+    updateProfile: (patch) => setState((s) => {
+      const next = { ...s, profile: { ...s.profile, ...patch } };
+      persist(next);
+      return next;
+    }),
+    updateSettings: (patch) => setState((s) => {
+      const next = { ...s, settings: { ...s.settings, ...patch } };
+      persist(next);
+      return next;
+    }),
+    toggleSaved: (jobId) => setState((s) => {
+      const next = { ...s, savedJobIds: s.savedJobIds.includes(jobId) ? s.savedJobIds.filter((id) => id !== jobId) : [...s.savedJobIds, jobId] };
+      persist(next);
+      return next;
+    }),
     addApplication: (app) => {
       const id = uid('app');
-      const now = new Date().toISOString();
-      setState((s) => ({
-        ...s,
-        pipeline: [{ ...app, id, createdAt: now, updatedAt: now }, ...s.pipeline],
-      }));
+      const now = nowIso();
+      const rec: PipelineApplication = { ...app, id, createdAt: now, updatedAt: now, syncStatus: 'pending' };
+      setState((s) => {
+        const next = { ...s, pipeline: [rec, ...s.pipeline] };
+        persist(next);
+        return next;
+      });
+      enqueueMutation('applications', rec).catch(() => {});
       return id;
     },
-    updateApplication: (id, patch) => setState((s) => ({
-      ...s,
-      pipeline: s.pipeline.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: new Date().toISOString() } : p)),
-    })),
-    patchApplicationReminder: (id, patch) => setState((s) => ({
-      ...s,
-      pipeline: s.pipeline.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-    })),
-    removeApplication: (id) => setState((s) => ({ ...s, pipeline: s.pipeline.filter((p) => p.id !== id) })),
-    saveResume: (resume) => setState((s) => ({
-      ...s,
-      resumes: s.resumes.map((r) => (r.id === resume.id ? { ...resume, updatedAt: new Date().toISOString() } : r)),
-    })),
+    updateApplication: (id, patch) => setState((s) => {
+      const next = { ...s, pipeline: s.pipeline.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: nowIso(), syncStatus: 'pending' as const } : p)) };
+      const rec = next.pipeline.find((p) => p.id === id);
+      if (rec) enqueueMutation('applications', rec).catch(() => {});
+      persist(next);
+      return next;
+    }),
+    patchApplicationReminder: (id, patch) => setState((s) => {
+      const next = { ...s, pipeline: s.pipeline.map((p) => (p.id === id ? { ...p, ...patch } : p)) };
+      persist(next);
+      return next;
+    }),
+    removeApplication: (id) => setState((s) => {
+      const next = { ...s, pipeline: s.pipeline.filter((p) => p.id !== id) };
+      enqueueMutation('applications', { id, deletedAt: nowIso() }).catch(() => {});
+      persist(next);
+      return next;
+    }),
+    saveResume: (resume) => setState((s) => {
+      const next = { ...s, resumes: s.resumes.map((r) => (r.id === resume.id ? { ...resume, updatedAt: nowIso(), syncStatus: 'pending' as const } : r)) };
+      const rec = next.resumes.find((r) => r.id === resume.id);
+      if (rec) enqueueMutation('resumes', rec).catch(() => {});
+      persist(next);
+      return next;
+    }),
     addResume: (resume) => {
       const id = uid('res');
-      const now = new Date().toISOString();
-      setState((s) => ({ ...s, resumes: [...s.resumes, { ...resume, id, updatedAt: now }], activeResumeId: id }));
+      const now = nowIso();
+      const rec: ResumeVersion = { ...resume, id, updatedAt: now, syncStatus: 'pending' };
+      setState((s) => {
+        const next = { ...s, resumes: [...s.resumes, rec], activeResumeId: id };
+        persist(next);
+        return next;
+      });
+      enqueueMutation('resumes', rec).catch(() => {});
       return id;
     },
-    setActiveResume: (id) => setState((s) => ({ ...s, activeResumeId: id })),
-    toggleMilestone: (id) => setState((s) => ({
-      ...s,
-      roadmapDone: s.roadmapDone.includes(id) ? s.roadmapDone.filter((m) => m !== id) : [...s.roadmapDone, id],
-    })),
+    setActiveResume: (id) => setState((s) => {
+      const next = { ...s, activeResumeId: id };
+      persist(next);
+      return next;
+    }),
+    toggleMilestone: (id) => setState((s) => {
+      const next = { ...s, roadmapDone: s.roadmapDone.includes(id) ? s.roadmapDone.filter((m) => m !== id) : [...s.roadmapDone, id] };
+      persist(next);
+      return next;
+    }),
     saveLetter: (letter) => {
       const id = letter.id ?? uid('letter');
-      const now = new Date().toISOString();
+      const now = nowIso();
+      const rec: SavedLetter = { ...letter, id, updatedAt: now, syncStatus: 'pending' };
       setState((s) => {
         const exists = s.letters.some((l) => l.id === id);
-        const next: SavedLetter = { ...letter, id, updatedAt: now };
-        return { ...s, letters: exists ? s.letters.map((l) => (l.id === id ? next : l)) : [next, ...s.letters] };
+        const next = { ...s, letters: exists ? s.letters.map((l) => (l.id === id ? rec : l)) : [rec, ...s.letters] };
+        persist(next);
+        return next;
       });
+      enqueueMutation('cover_letters', rec).catch(() => {});
       return id;
     },
-    removeLetter: (id) => setState((s) => ({ ...s, letters: s.letters.filter((l) => l.id !== id) })),
-    addChat: (msg) => setState((s) => ({
-      ...s,
-      chat: [...s.chat, { ...msg, id: uid('chat'), ts: Date.now() }],
-    })),
-    clearChat: () => setState((s) => ({ ...s, chat: createInitialState().chat })),
-    patchInterview: (patch) => setState((s) => ({ ...s, interview: { ...s.interview, ...patch } })),
-    logInterview: (questionId, score) => setState((s) => ({
-      ...s,
-      interviewLog: [...s.interviewLog, { id: uid('log'), questionId, score, ts: Date.now() }],
-    })),
+    removeLetter: (id) => setState((s) => {
+      const next = { ...s, letters: s.letters.filter((l) => l.id !== id) };
+      enqueueMutation('cover_letters', { id, deletedAt: nowIso() }).catch(() => {});
+      persist(next);
+      return next;
+    }),
+    addChat: (msg) => setState((s) => {
+      const rec: ChatMessage = { ...msg, id: uid('chat'), ts: Date.now(), updatedAt: nowIso(), syncStatus: 'local' };
+      const next = { ...s, chat: [...s.chat, rec] };
+      persist(next);
+      return next;
+    }),
+    clearChat: () => setState((s) => {
+      const next = { ...s, chat: createInitialState().chat };
+      persist(next);
+      return next;
+    }),
+    patchInterview: (patch) => setState((s) => {
+      const next = { ...s, interview: { ...s.interview, ...patch } };
+      persist(next);
+      return next;
+    }),
+    logInterview: (questionId, score) => setState((s) => {
+      const rec = { id: uid('log'), questionId, score, ts: Date.now(), updatedAt: nowIso(), syncStatus: 'local' } as any;
+      const next = { ...s, interviewLog: [...s.interviewLog, rec] };
+      persist(next);
+      return next;
+    }),
     refreshJobs,
     resetAll: () => {
-      try { localStorage.removeItem(STORAGE_KEY); } catch { /* noop */ }
+      try { localStorage.removeItem('aivance.state.v1'); localStorage.removeItem('aivance.jobs.v1'); } catch { /* noop */ }
       setState(createInitialState());
     },
     notify,
-  }), [notify, refreshJobs]);
+    signInGoogle: async () => {
+      const { signInWithGoogle } = await import('./auth');
+      await signInWithGoogle();
+    },
+    sendMagicLink: async (email: string) => {
+      const { sendMagicLink } = await import('./auth');
+      return sendMagicLink(email);
+    },
+    verifyOtp: async (email: string, token: string) => {
+      const { verifyOtp } = await import('./auth');
+      const res = await verifyOtp(email, token);
+      if (res.user) setAuthUser(res.user);
+      return { error: res.error };
+    },
+    signOut: async () => {
+      await authSignOut();
+      setAuthUser(null);
+    },
+    loadSampleProfile: (field?: any) => {
+      const sample = createSampleState(field ?? 'business');
+      setState(sample);
+      db.setAppState(sample).catch(() => {});
+    },
+    addCapturedApplication: (draft: CaptureDraft, stage: 'Discovery' | 'Applied' = 'Discovery') => {
+      const id = uid('app');
+      const now = nowIso();
+      const rec: PipelineApplication = {
+        id,
+        company: draft.company || 'Unknown company',
+        role: draft.role || 'Untitled role',
+        location: draft.location || '',
+        comp: draft.salary || '',
+        stage,
+        source: draft.source || 'Shared link',
+        resumeName: '',
+        jobUrl: draft.url,
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: 'pending',
+      };
+      setState((s) => {
+        const next = { ...s, pipeline: [rec, ...s.pipeline] };
+        persist(next);
+        return next;
+      });
+      enqueueMutation('applications', rec).catch(() => {});
+      return id;
+    },
+    refreshQuota: () => setQuota(computeQuotaDisplay(loadLocalQuota())),
+    canUseManagedAI: (applicationKey: string) => canUseManagedAI(loadLocalQuota(), applicationKey),
+    consumeManagedAI: (applicationKey: string) => {
+      const q = consumeManagedAI(loadLocalQuota(), applicationKey);
+      saveLocalQuota(q);
+      setQuota(computeQuotaDisplay(q));
+    },
+  }), [ready, authUser, syncStatusLocal, quota, notify, refreshJobs, persist]);
 
   const activeResume = useMemo(
-    () => state.resumes.find((r) => r.id === state.activeResumeId) ?? state.resumes[0],
-    [state.resumes, state.activeResumeId],
+    () => state.resumes.find((r) => r.id === state.activeResumeId) ?? state.resumes[0] ?? ({
+      id: 'res-blank', name: 'Blank Resume', role: state.profile.targetRole || 'Professional',
+      summary: '', skills: [], experience: [], education: '', updatedAt: nowIso(), syncStatus: 'local',
+    } as any),
+    [state.resumes, state.activeResumeId, state.profile.targetRole],
   );
 
   const jobById = useCallback(

@@ -172,9 +172,15 @@ export async function showNativeSavedSearchNotification(count: number): Promise<
     const { LocalNotifications } = await localNotifications();
     const permission = await LocalNotifications.checkPermissions();
     if (permission.display !== 'granted') return false;
+    const pending = await LocalNotifications.getPending();
+    const ours = pending.notifications
+      .filter((item) => item.id >= SEARCH_NOW_ID_BASE && item.id < SEARCH_NOW_ID_BASE + SEARCH_NOW_ID_SPAN)
+      .map((item) => ({ id: item.id }));
+    if (ours.length) await LocalNotifications.cancel({ notifications: ours });
+    const id = SEARCH_NOW_ID_BASE + Math.floor(Math.random() * SEARCH_NOW_ID_SPAN);
     await LocalNotifications.schedule({
       notifications: [{
-        id: notificationId('saved-search', SEARCH_NOW_ID_BASE, SEARCH_NOW_ID_SPAN),
+        id,
         title: 'New jobs match your saved searches',
         body: `${count} new role${count === 1 ? '' : 's'} match your saved searches. Open AiVance to review.`,
         schedule: { at: new Date(Date.now() + 2000) },

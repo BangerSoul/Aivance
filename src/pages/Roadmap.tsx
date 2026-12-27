@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { ROADMAPS, countryByCode } from '../data/seed';
 import { skillGapFromJobs } from '../lib/engine';
+import { getLearningResources } from '../lib/learning';
+import { openExternal } from '../components/ui';
 
 export default function Roadmap() {
   const { state, toggleMilestone, notify, jobById } = useStore();
@@ -137,15 +139,32 @@ export default function Roadmap() {
           <p className="small muted mt-8">Your active resume already covers every detected skill in your saved roles. Great match!</p>
         ) : (
           <div className="stack-sm mt-12">
-            {gaps.slice(0, 12).map((g) => (
-              <div key={g.skill} className="row between wrap" style={{ gap: 8 }}>
-                <div className="grow">
-                  <div className="small strong">{g.skill}</div>
-                  <div className="tiny muted">Needed in {g.jobCount} of {g.totalJobs} saved role{g.totalJobs === 1 ? '' : 's'}</div>
+            {gaps.slice(0, 12).map((g) => {
+              const resources = getLearningResources(g.skill);
+              return (
+                <div key={g.skill} className="stack-sm" style={{ paddingBottom: 10, borderBottom: '1px solid var(--surface-3)' }}>
+                  <div className="row between wrap" style={{ gap: 8 }}>
+                    <div className="grow">
+                      <div className="small strong">{g.skill}</div>
+                      <div className="tiny muted">Needed in {g.jobCount} of {g.totalJobs} saved role{g.totalJobs === 1 ? '' : 's'}</div>
+                    </div>
+                    <span className="chip mint sm">Learn next</span>
+                  </div>
+                  <div className="row wrap" style={{ gap: 6 }}>
+                    {resources.map((r) => (
+                      <button
+                        key={r.url}
+                        className="chip outline sm btn-like"
+                        onClick={() => openExternal(r.url)}
+                        title={r.kind}
+                      >
+                        <span className="ms sm">{r.kind === 'Docs' ? 'menu_book' : r.kind === 'Free' ? 'school' : 'paid'}</span> {r.title}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <span className="chip mint sm">Learn next</span>
-              </div>
-            ))}
+              );
+            })}
             <p className="tiny muted mt-8">Add these skills to your resume or pick a milestone above to close the gaps.</p>
           </div>
         )}

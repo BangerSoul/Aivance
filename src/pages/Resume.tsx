@@ -122,6 +122,8 @@ export default function Resume() {
       } else if (managed.error === 'HTTP 401' || managed.error === 'Cloud not configured') {
         if (!authUser) setAuthOpen(true);
       }
+    } else {
+      setUpgradeOpen(true);
     }
     if (isRemoteConfigured(state.settings) && note === 'Summary optimized with local engine') {
       const remote = await askRemoteAI(

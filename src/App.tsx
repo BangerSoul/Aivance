@@ -1,4 +1,5 @@
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { StoreProvider, useStore } from './lib/store';
 import Layout from './components/Layout';
 import CaptureListener from './components/CaptureListener';
@@ -16,6 +17,8 @@ import Pipeline from './pages/Pipeline';
 import Company from './pages/Company';
 import Profile from './pages/Profile';
 import Settings from './pages/Settings';
+import AuthCallback from './pages/AuthCallback';
+import { registerDeepLinkHandler, handleOAuthCallback } from './lib/auth';
 
 function AppRoutes() {
   const { state } = useStore();
@@ -41,16 +44,29 @@ function AppRoutes() {
         <Route path="/company/:id" element={<Company />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/auth/callback" element={<AuthCallback />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );
 }
 
+function DeepLinkHandler() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    registerDeepLinkHandler((url) => {
+      void handleOAuthCallback(url);
+      navigate('/auth/callback', { replace: true });
+    });
+  }, [navigate]);
+  return null;
+}
+
 export default function App() {
   return (
     <StoreProvider>
       <HashRouter>
+        <DeepLinkHandler />
         <CaptureListener />
         <FollowUpReminders />
         <AppRoutes />

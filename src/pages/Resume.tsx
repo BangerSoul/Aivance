@@ -3,18 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { analyzeMatch, jobText, optimizeResumeWithKeywords, optimizeSummary } from '../lib/engine';
 import { askRemoteAI, isRemoteConfigured, askManagedAI } from '../lib/ai';
-import { IS_PRO } from '../lib/edition';
-import { UNLIMITED_LIMIT } from '../lib/entitlements';
+import { IS_PAID_EDITION } from '../lib/edition';
+import { diffResumes } from '../lib/resumeDiff';
 import { importResumeFile } from '../lib/resumeImport';
 import { printResume } from '../components/ui';
 import AuthModal from '../components/AuthModal';
-import UpgradeModal from '../components/UpgradeModal';
+import QuotaPill from '../components/QuotaPill';
 import type { ResumeVersion } from '../types';
 
-type Tab = 'ats' | 'versions' | 'editor';
+type Tab = 'ats' | 'versions' | 'compare' | 'editor';
 
 export default function Resume() {
-  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, quota, refreshQuota, authUser } = useStore();
+  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, refreshQuota, authUser, setUpgradeModalOpen } = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('ats');
   const [jobId, setJobId] = useState('');
@@ -23,7 +23,8 @@ export default function Resume() {
   const [importing, setImporting] = useState(false);
   const [draft, setDraft] = useState<ResumeVersion>(activeResume);
   const [authOpen, setAuthOpen] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -107,7 +108,7 @@ export default function Resume() {
     let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
     let note = 'Summary optimized with local engine';
     const appKey = `${job.id}::summary`;
-    if (IS_PRO) {
+    if (IS_PAID_EDITION) {
       const managed = await askManagedAI(
         'resume_summary',
         'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
@@ -120,7 +121,7 @@ export default function Resume() {
         note = 'Summary optimized with managed AI';
       } else if (managed.error === 'QUOTA_EXCEEDED') {
         note = 'Free quota reached — using local engine';
-        setUpgradeOpen(true);
+        setUpgradeModalOpen(true);
       } else if (managed.error === 'AUTH_REQUIRED' && !authUser) {
         setAuthOpen(true);
       }
@@ -176,6 +177,9 @@ export default function Resume() {
           <div className="seg">
             <button className={tab === 'ats' ? 'active' : ''} onClick={() => setTab('ats')}><span className="ms sm">fact_check</span> ATS Optimizer</button>
             <button className={tab === 'versions' ? 'active' : ''} onClick={() => setTab('versions')}>Versions ({state.resumes.length})</button>
+            {state.resumes.length >= 2 ? (
+              <button className={tab === 'compare' ? 'active' : ''} onClick={() => setTab('compare')}>Compare</button>
+            ) : null}
             <button className={tab === 'editor' ? 'active' : ''} onClick={() => setTab('editor')}>Editor</button>
           </div>
         </div>
@@ -256,11 +260,7 @@ export default function Resume() {
                 <hr className="divider" />
                 <div className="row between wrap">
                   <span className="strong">Summary Optimization</span>
-                  {IS_PRO ? (
-                    <span className="chip outline sm">
-                      {quota.limit === UNLIMITED_LIMIT ? 'Unlimited AI tailors' : `${quota.remaining} of ${quota.limit} AI tailors left this month`}
-                    </span>
-                  ) : null}
+                  <QuotaPill />
                   <button className="btn btn-primary btn-sm" onClick={runOptimize} disabled={optimizing}>
                     <span className="ms sm">auto_fix_high</span> {optimizing ? 'Optimizing…' : 'Optimize Summary Section'}
                   </button>
@@ -319,6 +319,82 @@ export default function Resume() {
           </div>
         </div>
       ) : null}
+
+      {tab === 'compare' && state.resumes.length >= 2 ? (() => {
+        const resA = state.resumes.find((r) => r.id === compareA) ?? state.resumes[0];
+        const resB = state.resumes.find((r) => r.id === compareB) ?? state.resumes[1] ?? state.resumes[0];
+        const diff = diffResumes(resA, resB, jd);
+        return (
+          <section className="card">
+            <div className="card-head wrap">
+              <h2>Compare Resume Versions</h2>
+              {diff.atsDelta !== null ? (
+                <span className={`chip sm ${diff.atsDelta > 0 ? 'emerald' : diff.atsDelta < 0 ? 'warn' : 'outline'}`}>
+                  ATS: {diff.atsA}% → {diff.atsB}% ({diff.atsDelta > 0 ? '+' : ''}{diff.atsDelta}%)
+                </span>
+              ) : null}
+            </div>
+            <div className="form-grid mt-12">
+              <label>
+                <span className="field-label">Baseline (A)</span>
+                <select className="field" value={resA.id} onChange={(e) => setCompareA(e.target.value)}>
+                  {state.resumes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              </label>
+              <label>
+                <span className="field-label">Compared (B)</span>
+                <select className="field" value={resB.id} onChange={(e) => setCompareB(e.target.value)}>
+                  {state.resumes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="grid g2 mt-16" style={{ gap: 16 }}>
+              <div className="card tight" style={{ background: 'var(--surface-2)' }}>
+                <div className="label muted">Summary (A)</div>
+                <p className="small soft mt-8">{diff.summaryA || 'Empty'}</p>
+              </div>
+              <div className="card tight" style={{ background: 'var(--surface-2)' }}>
+                <div className="label muted">Summary (B) {diff.summaryChanged ? '• Changed' : '• Identical'}</div>
+                <p className="small soft mt-8">{diff.summaryB || 'Empty'}</p>
+              </div>
+            </div>
+            <div className="grid g2 mt-16" style={{ gap: 16 }}>
+              <div>
+                <div className="label muted">Skills added in B</div>
+                <div className="row wrap mt-8" style={{ gap: 6 }}>
+                  {diff.skillsAdded.map((s) => <span key={s} className="chip emerald sm">+ {s}</span>)}
+                  {diff.skillsAdded.length === 0 ? <span className="small muted">None</span> : null}
+                </div>
+              </div>
+              <div>
+                <div className="label muted">Skills removed from A</div>
+                <div className="row wrap mt-8" style={{ gap: 6 }}>
+                  {diff.skillsRemoved.map((s) => <span key={s} className="chip warn sm">− {s}</span>)}
+                  {diff.skillsRemoved.length === 0 ? <span className="small muted">None</span> : null}
+                </div>
+              </div>
+            </div>
+            {(diff.bulletsAdded.length || diff.bulletsRemoved.length) ? (
+              <div className="grid g2 mt-16" style={{ gap: 16 }}>
+                <div>
+                  <div className="label muted">Bullets added in B</div>
+                  <ul className="bullet-list mt-8 small">
+                    {diff.bulletsAdded.map((b, i) => <li key={i}>+ {b}</li>)}
+                  </ul>
+                </div>
+                <div>
+                  <div className="label muted">Bullets removed from A</div>
+                  <ul className="bullet-list mt-8 small">
+                    {diff.bulletsRemoved.map((b, i) => <li key={i}>− {b}</li>)}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <p className="small muted mt-16">Experience bullets are identical across these two versions.</p>
+            )}
+          </section>
+        );
+      })() : null}
 
       {tab === 'editor' ? (
         <div className="resume-grid">
@@ -421,7 +497,6 @@ export default function Resume() {
       ) : null}
     </div>
     <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
-    {IS_PRO ? <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} /> : null}
     </>
   );
 }

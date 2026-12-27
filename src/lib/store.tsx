@@ -99,6 +99,8 @@ interface StoreActions {
   loadSampleProfile: (field?: CareerField) => void;
   addCapturedApplication: (draft: CaptureDraft, stage?: 'Discovery' | 'Applied') => string;
   tailorResumeForJob: (job: Job) => Promise<TailorResult>;
+  upgradeModalOpen: boolean;
+  setUpgradeModalOpen: (open: boolean) => void;
   refreshQuota: () => void;
 }
 
@@ -129,6 +131,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [syncStatusLocal, setSyncStatusLocal] = useState<SyncState['status']>('guest');
   const [quota, setQuota] = useState<QuotaInfo>(() => computeQuotaDisplay(loadLocalQuota()));
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -214,6 +217,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     html.lang = state.settings.lang;
     html.dir = state.settings.lang === 'ar' ? 'rtl' : 'ltr';
   }, [state.settings.lang]);
+
+  useEffect(() => {
+    const mode = state.settings.theme ?? 'system';
+    const html = document.documentElement;
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: light)') : null;
+    const apply = () => {
+      const resolved = mode === 'system' ? (mq?.matches ? 'light' : 'dark') : mode;
+      html.dataset.theme = resolved;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', resolved === 'light' ? '#f5f7f6' : '#111214');
+    };
+    apply();
+    if (mode === 'system' && mq) {
+      mq.addEventListener?.('change', apply);
+      return () => mq.removeEventListener?.('change', apply);
+    }
+    return undefined;
+  }, [state.settings.theme]);
 
   const notify = useCallback((text: string) => {
     setToast(text);
@@ -319,6 +340,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       authUser,
       syncStatus: authUser ? syncStatusLocal : 'guest',
       quota,
+      upgradeModalOpen,
+      setUpgradeModalOpen,
       updateProfile: (patch) => {
         const next = commit((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
         void enqueueMutation('profiles', { ...next.profile, updatedAt: nowIso() }).catch(() => {});
@@ -484,7 +507,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       refreshQuota,
     };
-  }, [ready, authUser, syncStatusLocal, quota, notify, refreshJobs]);
+  }, [ready, authUser, syncStatusLocal, quota, upgradeModalOpen, notify, refreshJobs]);
 
   const jobById = useCallback(
     (id?: string) => (id ? jobSnapshot.jobs.find((j) => j.id === id) : undefined),

@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { companyFromJobs, freshnessLabel } from '../lib/liveJobs';
 import { matchForJob, coverLetter } from '../lib/engine';
 import { Modal, copyToClipboard, openExternal, printResume } from '../components/ui';
+import QuotaPill from '../components/QuotaPill';
 import type { PipelineApplication } from '../types';
 
 export default function JobDetail() {
@@ -210,6 +211,7 @@ export default function JobDetail() {
             <hr className="divider" />
             <div className="row wrap">
               <button className="btn btn-primary btn-sm" onClick={() => void tailorResume()} disabled={tailoring}><span className="ms sm">auto_fix_high</span> {tailoring ? 'Tailoring…' : 'Tailor resume'}</button>
+              <QuotaPill compact />
               <button className="btn btn-teal btn-sm" onClick={() => navigate('/resume')}><span className="ms sm">fact_check</span> Check ATS Match</button>
               <button className="btn btn-primary btn-sm" onClick={() => navigate(`/cover-letter?job=${job.id}`)}><span className="ms sm">edit_document</span> Generate Cover Letter</button>
               <button className="btn btn-outline btn-sm" onClick={() => navigate(`/company/${company.id}`)}><span className="ms sm">group</span> Company &amp; Outreach</button>

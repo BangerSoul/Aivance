@@ -1,10 +1,12 @@
-export type Edition = 'pro' | 'foss';
+export type Edition = 'pro' | 'play' | 'foss';
 
-export const EDITION: Edition =
-  (import.meta.env.VITE_EDITION as string) === 'foss' ? 'foss' : 'pro';
+const rawEdition = (import.meta.env.VITE_EDITION as string | undefined)?.trim();
+export const EDITION: Edition = rawEdition === 'foss' ? 'foss' : rawEdition === 'play' ? 'play' : 'pro';
 
 export const IS_FOSS = EDITION === 'foss';
 export const IS_PRO = EDITION === 'pro';
+export const IS_PLAY = EDITION === 'play';
+export const IS_PAID_EDITION = IS_PRO || IS_PLAY;
 
 const SB_URL_KEY = 'aivance.supabase.url';
 const SB_ANON_KEY = 'aivance.supabase.anonKey';
@@ -43,7 +45,6 @@ export function setSelfHostedSupabase(url: string, anonKey: string): { ok: boole
 }
 
 export function getCloudConfig(): { url: string; anonKey: string } | null {
-  // Check FOSS self-hosted override first so it works even when build-time env vars are unset.
   if (IS_FOSS) {
     const custom = getSelfHostedSupabase();
     if (custom.url && custom.anonKey) return { url: custom.url.replace(/\/+$/, ''), anonKey: custom.anonKey };

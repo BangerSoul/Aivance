@@ -9,3 +9,12 @@ verify_jwt = true
 
 [functions.check-saved-searches]
 verify_jwt = false
+
+[functions.razorpay-checkout]
+verify_jwt = true
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.play-verify]
+verify_jwt = true

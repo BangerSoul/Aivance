@@ -54,6 +54,7 @@ const DEFAULT_SETTINGS: Settings = {
   portalSync: '6h',
   resumeTemplate: 'Corporate',
   advancedAiEnabled: false,
+  theme: 'system',
 };
 
 export function createInitialState(): AppState {

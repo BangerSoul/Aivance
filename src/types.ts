@@ -9,6 +9,7 @@ export type AIProvider = 'local' | 'groq' | 'gemini' | 'openai' | 'ollama';
 export type CoachFocus = 'Core Role Skills' | 'Behavioral (STAR)' | 'Problem Solving & Cases';
 export type SubscriptionPlan = 'free' | 'pro';
 export type SyncStatus = 'local' | 'pending' | 'synced';
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export interface SyncMeta {
   id: string;
@@ -160,6 +161,7 @@ export interface Settings {
   resumeTemplate: ResumeTemplateStyle;
   customSupabaseUrl?: string;
   advancedAiEnabled: boolean;
+  theme?: ThemeMode;
 }
 
 export interface StarStory extends SyncMeta {

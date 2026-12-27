@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "build:foss": "VITE_EDITION=foss tsc -b && VITE_EDITION=foss vite build",
     "build:pro": "VITE_EDITION=pro tsc -b && VITE_EDITION=pro vite build",
+    "build:play": "VITE_EDITION=play tsc -b && VITE_EDITION=play vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -16,11 +17,15 @@
     "android:sync": "npm run build && cap sync android",
     "android:sync:foss": "npm run build:foss && cap sync android",
     "android:sync:pro": "npm run build:pro && cap sync android",
+    "android:sync:play": "npm run build:play && cap sync android",
     "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
     "android:apk:foss": "npm run android:sync:foss && cd android && ./gradlew assembleFossDebug",
     "android:apk:pro": "npm run android:sync:pro && cd android && ./gradlew assembleProDebug",
+    "android:apk:play": "npm run android:sync:play && cd android && ./gradlew assemblePlayDebug",
     "android:release:foss": "npm run android:sync:foss && cd android && ./gradlew assembleFossRelease",
     "android:release:pro": "npm run android:sync:pro && cd android && ./gradlew assembleProRelease",
+    "android:release:play": "npm run android:sync:play && cd android && ./gradlew assemblePlayRelease",
+    "android:aab:play": "npm run android:sync:play && cd android && ./gradlew bundlePlayRelease",
     "extension:zip": "node scripts/pack-extension.mjs"
   },
   "dependencies": {

@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShareTargetPlugin.class);
+        FlavorPlugins.register(this);
         super.onCreate(savedInstanceState);
         createNotificationChannel();
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;

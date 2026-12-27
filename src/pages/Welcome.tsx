@@ -83,7 +83,7 @@ export default function Welcome() {
               aria-label="Language"
               style={{ background: 'transparent', border: 0, outline: 0, fontWeight: 600, fontSize: 12 }}
             >
-              {LANGS.map((l) => <option key={l.code} value={l.code} style={{ background: '#1a1c20' }}>{l.label}</option>)}
+              {LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>
           </label>
           <button className="btn btn-outline btn-sm" onClick={() => finish(true)}>Skip for now</button>

@@ -6,6 +6,9 @@ on:
     tags: ['v*']
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,7 +21,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
       - uses: android-actions/setup-android@v3
       - name: Install
         run: npm ci
@@ -26,17 +29,78 @@ jobs:
         run: npm run typecheck
       - name: Test
         run: npm test
-      - name: Build foss
-        run: npm run build:foss
-      - name: Build pro
-        run: npm run build:pro
-      - name: Extension zip
+      - name: Build web (foss, pro, play)
+        run: |
+          npm run build:foss
+          npm run build:pro
+          npm run build:play
+      - name: Package browser extension
         run: npm run extension:zip
-      - name: Sync & build Android foss
+      - name: Verify Android debug builds (foss, pro, play)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
         run: |
-          npm run android:sync:foss
-          cd android && ./gradlew assembleFossDebug
-      - name: Sync & build Android pro
+          npm run android:sync:foss && (cd android && ./gradlew assembleFossDebug)
+          npm run android:sync:pro && (cd android && ./gradlew assembleProDebug)
+          npm run android:sync:play && (cd android && ./gradlew assemblePlayDebug)
+      - name: Build release artifacts on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          AIVANCE_KEYSTORE_BASE64: ${{ secrets.AIVANCE_KEYSTORE_BASE64 }}
+          AIVANCE_KEYSTORE_PASSWORD: ${{ secrets.AIVANCE_KEYSTORE_PASSWORD }}
+          AIVANCE_KEY_ALIAS: ${{ secrets.AIVANCE_KEY_ALIAS }}
+          AIVANCE_KEY_PASSWORD: ${{ secrets.AIVANCE_KEY_PASSWORD }}
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          npm run android:sync:pro
-          cd android && ./gradlew assembleProDebug
+          mkdir -p release-assets
+          if [ -n "$AIVANCE_KEYSTORE_BASE64" ]; then
+            echo "$AIVANCE_KEYSTORE_BASE64" | base64 -d > /tmp/aivance-release.jks
+            export AIVANCE_KEYSTORE_PATH=/tmp/aivance-release.jks
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          npm run android:release:foss
+          npm run android:release:pro
+          npm run android:release:play
+          cp android/app/build/outputs/apk/foss/release/*.apk "release-assets/aivance-foss-${TAG}.apk"
+          cp android/app/build/outputs/apk/pro/release/*.apk "release-assets/aivance-pro-${TAG}.apk"
+          cp android/app/build/outputs/apk/play/release/*.apk "release-assets/aivance-play-${TAG}.apk"
+          cp dist-extension/*.zip "release-assets/"
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          rm -f /tmp/aivance-release.jks
+      - name: Publish private/draft GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: release-assets/*
+      - name: Publish APK metadata to Supabase (for private-repo in-app updater)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Supabase release upload secrets not set; skipping."
+            exit 0
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          VCODE=$(node -e "const [a,b,c]=process.argv[1].split('.').map(Number);console.log(a*100+b*10+c)" "$VER")
+          for ED in foss pro; do
+            APK="release-assets/aivance-${ED}-${TAG}.apk"
+            SHA=$(sha256sum "$APK" | awk '{print $1}')
+            OBJ="${ED}/${TAG}/aivance-${ED}-${TAG}.apk"
+            curl --fail-with-body -sS -X POST "$SUPABASE_URL/storage/v1/object/releases/$OBJ" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "x-upsert: true" \
+              -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary "@$APK"
+            APK_URL="$SUPABASE_URL/storage/v1/object/public/releases/$OBJ"
+            curl --fail-with-body -sS -X POST "$SUPABASE_URL/rest/v1/app_releases" \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Prefer: resolution=merge-duplicates" \
+              -H "Content-Type: application/json" \
+              -d "{\"edition\":\"$ED\",\"version\":\"$VER\",\"version_code\":$VCODE,\"apk_url\":\"$APK_URL\",\"sha256\":\"$SHA\",\"notes\":\"Release $TAG\"}"
+          done

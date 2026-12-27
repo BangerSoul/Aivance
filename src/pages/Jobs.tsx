@@ -5,6 +5,7 @@ import { COUNTRIES, countryByCode } from '../data/seed';
 import { filterJobs, matchForJob } from '../lib/engine';
 import { requestNotificationPermission } from '../lib/notifications';
 import { freshnessLabel, syncedAgo } from '../lib/liveJobs';
+import QuotaPill from '../components/QuotaPill';
 import type { Job } from '../types';
 
 export default function Jobs() {
@@ -60,8 +61,8 @@ export default function Jobs() {
           <span className="ms sm">public</span>
           <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} aria-label="Country" style={{ background: 'transparent', border: 0, outline: 0, fontWeight: 600, fontSize: 12 }}>
             <option value="">All countries</option>
-            <option value="WW" style={{ background: '#1a1c20' }}>Remote (Worldwide)</option>
-            {COUNTRIES.map((c) => <option key={c.code} value={c.code} style={{ background: '#1a1c20' }}>{c.name}</option>)}
+            <option value="WW">Remote (Worldwide)</option>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
         </label>
         {workplace !== 'All' ? <button className="chip" onClick={() => setWorkplace('All')}>{workplace} <span className="ms sm">close</span></button> : null}
@@ -89,6 +90,7 @@ export default function Jobs() {
                 <div className="tiny muted">{selected.city}, {selected.country} • {selected.workplace}</div>
               </div>
               <button className="chip emerald" onClick={() => navigate(`/jobs/${selected.id}`)}>Open</button>
+              <QuotaPill compact />
               <button className="btn btn-primary btn-sm" onClick={() => void tailorForJob(selected)} disabled={tailoringId === selected.id}>
                 <span className="ms sm">auto_fix_high</span> {tailoringId === selected.id ? 'Tailoring…' : 'Tailor resume'}
               </button>
@@ -201,7 +203,7 @@ export default function Jobs() {
             <span className="ms sm">work</span>
             <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Employment type" style={{ background: 'transparent', border: 0, outline: 0, fontWeight: 600, fontSize: 12 }}>
               <option value="All">All types</option>
-              {['Full-time', 'Part-time', 'Contract', 'Internship'].map((t) => <option key={t} value={t} style={{ background: '#1a1c20' }}>{t}</option>)}
+              {['Full-time', 'Part-time', 'Contract', 'Internship'].map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <button className={`chip btn-like ${savedOnly ? 'mint' : 'outline'}`} onClick={() => setSavedOnly((v) => !v)}>

@@ -21,6 +21,11 @@ android {
             resValue "string", "app_name", "AiVance"
             manifestPlaceholders = [appScheme: "com.aivance.careeros"]
         }
+        play {
+            applicationId "com.aivance.careeros"
+            resValue "string", "app_name", "AiVance"
+            manifestPlaceholders = [appScheme: "com.aivance.careeros"]
+        }
         foss {
             applicationId "com.aivance.careeros.foss"
             resValue "string", "app_name", "AiVance FOSS"
@@ -74,6 +79,8 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // Google Play Billing is isolated strictly to the `play` flavor (never linked into `foss` or direct `pro`).
+    playImplementation "com.android.billingclient:billing:7.1.1"
 }
 
 apply from: 'capacitor.build.gradle'

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Brand } from './Logo';
+import QuotaPill from './QuotaPill';
+import UpdateBanner from './UpdateBanner';
+import UpgradeModal from './UpgradeModal';
 import { useStore } from '../lib/store';
-import { IS_FOSS } from '../lib/edition';
+import { IS_FOSS, IS_PAID_EDITION } from '../lib/edition';
 import { isNativeApp } from '../lib/notifications';
 import { LANGS, t, type NavKey } from '../lib/i18n';
 import { COUNTRIES } from '../data/seed';
@@ -30,7 +33,7 @@ const FOOT_NAV: NavDef[] = [
 
 
 export default function Layout() {
-  const { state, updateSettings, toast, notify, jobs, syncStatus } = useStore();
+  const { state, updateSettings, toast, notify, jobs, syncStatus, upgradeModalOpen, setUpgradeModalOpen } = useStore();
   const brandSub = isNativeApp()
     ? (IS_FOSS ? 'Career • Android FOSS' : 'Career • Android')
     : (IS_FOSS ? 'Career • FOSS' : 'Career Companion');
@@ -73,6 +76,7 @@ export default function Layout() {
 
   return (
     <div className="app">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <aside className="sidebar">
         <Link to="/" className="brand" aria-label="AiVance home">
           <Brand sub={brandSub} />
@@ -115,6 +119,7 @@ export default function Layout() {
             <p>{sub}</p>
           </div>
           <div className="topbar-actions">
+            <QuotaPill compact />
             {syncLabel[syncStatus] ? (
               <span className={`chip sm hide-mobile ${syncStatus === 'error' ? 'warn' : syncStatus === 'synced' ? 'emerald' : 'outline'}`}>
                 {syncLabel[syncStatus]}
@@ -139,7 +144,7 @@ export default function Layout() {
                   style={{ background: 'transparent', border: 0, outline: 0, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}
                 >
                   {LANGS.map((l) => (
-                    <option key={l.code} value={l.code} style={{ background: '#1a1c20' }}>{l.native}</option>
+                    <option key={l.code} value={l.code}>{l.native}</option>
                   ))}
                 </select>
               </label>
@@ -155,7 +160,7 @@ export default function Layout() {
                   style={{ background: 'transparent', border: 0, outline: 0, fontWeight: 600, fontSize: 12, cursor: 'pointer', color: 'inherit' }}
                 >
                   {COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.code} style={{ background: '#1a1c20', color: '#f4f7f6' }}>{c.name}</option>
+                    <option key={c.code} value={c.code}>{c.name}</option>
                   ))}
                 </select>
               </label>
@@ -166,7 +171,8 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="page">
+        <UpdateBanner />
+        <main id="main-content" className="page" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
@@ -216,11 +222,12 @@ export default function Layout() {
       ) : null}
 
       {toast ? (
-        <div className="toast" role="status">
-          <span className="ms sm">check_circle</span>
+        <div className="toast" role="status" aria-live="polite" aria-atomic="true">
+          <span className="ms sm" aria-hidden="true">check_circle</span>
           <span>{toast}</span>
         </div>
       ) : null}
+      {IS_PAID_EDITION ? <UpgradeModal open={upgradeModalOpen} onClose={() => setUpgradeModalOpen(false)} /> : null}
     </div>
   );
 }

@@ -2,6 +2,15 @@
 
 All notable changes to AiVance are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-27
+
+### Added
+- **Live Supabase Backend & Billing Schema:** Added `20261227020000_v2_sync_billing_releases.sql` and `20261227030000_grants_and_advisor_fixes.sql` (`billing_events`, `app_releases`, public `releases` Storage bucket, tightened `consume_ai_quota` and `handle_new_user` grants/search paths).
+- **Razorpay & Isolated Google Play Billing:** Added `razorpay-checkout`, `razorpay-webhook`, and `play-verify` Edge Functions, `PRO_PLANS` (`₹249/mo` or `₹1,999/yr` IN via Razorpay; `$6.99/mo` or `$59.99/yr` global via Google Play), and a flavor-isolated `play` Android build (`com.android.billingclient:billing:7.1.1`) keeping `foss` and `pro` completely billing-free.
+- **In-App APK Updater & Private-Repo Release CI:** Added `app_releases` update checker with 24h TTL and SHA-256 display, plus draft GitHub Releases and optional Supabase Storage publishing in `.github/workflows/ci-release.yml`.
+- **Managed AI Quota Pill:** Added a compact tappable quota pill (`3/3 AI`, `0/3 AI`, `Pro`) across mobile/desktop topbar, Jobs, Job Detail, and Resume (`pro` and `play` editions only).
+- **Polish & Accessibility:** Added Resume Version Compare view with ATS score delta, System/Light/Dark theme toggle with zero-flash init and WCAG AA contrast tokens, skip-to-content link, `:focus-visible` outlines, Modal focus trap/restore, `aria-live` toast, and Android-safe inline PDF/print preview overlay.
+
 ## [2.0.0] - 2026-12-27
 
 ### Added

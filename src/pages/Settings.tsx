@@ -7,12 +7,13 @@ import { PROVIDERS, askRemoteAI, isRemoteConfigured, providerInfo } from '../lib
 import { syncedAgo } from '../lib/liveJobs';
 import { requestNotificationPermission } from '../lib/notifications';
 import { isPushSupported, subscribeToPush, unsubscribeFromPush } from '../lib/push';
-import { IS_PRO, IS_FOSS, getSelfHostedSupabase, setSelfHostedSupabase } from '../lib/edition';
+import { IS_FOSS, IS_PLAY, IS_PAID_EDITION, getSelfHostedSupabase, setSelfHostedSupabase } from '../lib/edition';
 import { resetSupabaseClient } from '../lib/supabase';
-import { Modal } from '../components/ui';
+import { checkForAppUpdate } from '../lib/updater';
+import { isNativeApp } from '../lib/notifications';
+import { Modal, openExternal } from '../components/ui';
 import AuthModal from '../components/AuthModal';
-import UpgradeModal from '../components/UpgradeModal';
-import type { AIProvider } from '../types';
+import type { AIProvider, ThemeMode } from '../types';
 
 type Section = 'general' | 'ai' | 'tracking' | 'portals' | 'privacy';
 
@@ -25,14 +26,14 @@ const SECTIONS: Array<{ id: Section; label: string; icon: string }> = [
 ];
 
 export default function Settings() {
-  const { state, updateSettings, resetAll, notify, jobs, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs, authUser, signOut } = useStore();
+  const { state, updateSettings, resetAll, notify, jobs, jobSources, jobsFetchedAt, jobsLoading, jobsError, refreshJobs, authUser, signOut, setUpgradeModalOpen } = useStore();
   const navigate = useNavigate();
   const s = state.settings;
   const [section, setSection] = useState<Section>('general');
   const [testing, setTesting] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [sbUrl, setSbUrl] = useState(() => getSelfHostedSupabase().url);
   const [sbKey, setSbKey] = useState(() => getSelfHostedSupabase().anonKey);
   const country = countryByCode(s.countryCode);
@@ -137,6 +138,26 @@ export default function Settings() {
                 <span className="field-label">Currency / Hub</span>
                 <input className="field" value={`${country.currency} • ${country.hub}`} readOnly />
               </label>
+              <label className="full">
+                <span className="field-label">Appearance</span>
+                <div className="seg" role="group" aria-label="Theme preference">
+                  {([
+                    { id: 'system', label: 'System' },
+                    { id: 'light', label: 'Light' },
+                    { id: 'dark', label: 'Dark' },
+                  ] as Array<{ id: ThemeMode; label: string }>).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={(s.theme ?? 'system') === opt.id ? 'active' : ''}
+                      aria-pressed={(s.theme ?? 'system') === opt.id}
+                      onClick={() => updateSettings({ theme: opt.id })}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </label>
             </div>
             <div className="notice mt-16">
               <span className="ms sm">translate</span>
@@ -156,9 +177,29 @@ export default function Settings() {
             </section>
             <section className="card tight">
               <div className="h3">About AiVance</div>
-              <p className="small muted mt-4">v{APP_VERSION} • Cross-platform career companion for Web &amp; Android. Local-first IndexedDB storage with optional Supabase cloud sync.</p>
-              <div className="row mt-8">
-                <span className="ms sm muted">code</span>
+              <p className="small muted mt-4">v{APP_VERSION} ({IS_FOSS ? 'FOSS' : IS_PLAY ? 'Play' : 'Pro'}) • Cross-platform career companion for Web &amp; Android. Local-first IndexedDB storage with optional Supabase cloud sync.</p>
+              <div className="row wrap mt-8" style={{ gap: 8 }}>
+                {!IS_PLAY ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={checkingUpdate}
+                    onClick={async () => {
+                      setCheckingUpdate(true);
+                      const info = await checkForAppUpdate({ force: true });
+                      setCheckingUpdate(false);
+                      if (!info) notify(isNativeApp() ? 'No update info available yet' : 'Web updates install automatically');
+                      else if (!info.available) notify(`You are on the latest version (v${APP_VERSION})`);
+                      else {
+                        notify(`Update v${info.latestVersion} available`);
+                        openExternal(info.apkUrl);
+                      }
+                    }}
+                  >
+                    <span className="ms sm" aria-hidden="true">system_update</span>
+                    {checkingUpdate ? 'Checking…' : 'Check for updates'}
+                  </button>
+                ) : null}
                 <a className="link small break" href="https://github.com/BangerSoul/Aivance" target="_blank" rel="noopener noreferrer">github.com/BangerSoul/Aivance</a>
               </div>
             </section>
@@ -317,8 +358,8 @@ export default function Settings() {
                 ) : (
                   <button className="btn btn-primary btn-sm" onClick={() => setAuthOpen(true)}>Sign in</button>
                 )}
-                {IS_PRO ? (
-                  <button className="btn btn-outline btn-sm" onClick={() => setUpgradeOpen(true)}>Upgrade</button>
+                {IS_PAID_EDITION ? (
+                  <button className="btn btn-outline btn-sm" onClick={() => setUpgradeModalOpen(true)}>Plan &amp; Billing</button>
                 ) : null}
               </div>
               {IS_FOSS ? (
@@ -422,7 +463,6 @@ export default function Settings() {
       ) : null}
 
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
-      {IS_PRO ? <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} /> : null}
       <Modal
         open={resetOpen}
         onClose={() => setResetOpen(false)}

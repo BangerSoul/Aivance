@@ -3,10 +3,32 @@ import { getSupabase } from './supabase';
 import { getSessionUser } from './auth';
 import type { QuotaInfo, SubscriptionPlan } from '../types';
 
+export type PlanInterval = 'monthly' | 'annual';
+
 export const FREE_MONTHLY_TAILORED_APPS = 3;
-export const PRO_PRICING_GLOBAL = '$6.99/mo';
-export const PRO_PRICING_IN = '₹199–₹299/mo';
 export const UNLIMITED_LIMIT = -1;
+
+export const PRO_PLANS: Record<PlanInterval, {
+  label: string;
+  priceIn: string;
+  priceGlobal: string;
+  playProductId: string;
+  badge?: string;
+}> = {
+  monthly: {
+    label: 'Monthly',
+    priceIn: '₹249/mo',
+    priceGlobal: '$6.99/mo',
+    playProductId: 'aivance_pro_monthly',
+  },
+  annual: {
+    label: 'Annual',
+    priceIn: '₹1,999/yr',
+    priceGlobal: '$59.99/yr',
+    playProductId: 'aivance_pro_annual',
+    badge: 'Save ~30%',
+  },
+};
 
 const QUOTA_KEY = 'aivance.quota';
 

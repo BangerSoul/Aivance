@@ -36,7 +36,7 @@ Job tracking and resume tools are often cluttered, desktop-only, tech-biased, or
 | **Universal Job Discovery** | Aggregates live roles from **Greenhouse, Lever, SmartRecruiters, Jobicy (10 categories), Remotive, and Arbeitnow** with canonical URL deduplication and freshness labels. |
 | **Saved Search Alerts** | Save custom filters for in-app, Android local, and optional backend Web Push alerts. |
 | **Applications Pipeline** | 5-stage board (`Discovery`, `Applied`, `Screening`, `Interview`, `Offer`) with conversion funnel, snoozeable follow-up reminders, and "Mark replied". |
-| **Resume & ATS Optimizer** | On-device PDF (`pdfjs-dist`) and DOCX XML import, structured editor, version deck, keyword gap checks, and 1-click tailored resumes. |
+| **Resume & ATS Optimizer** | On-device PDF (`pdfjs-dist`) and DOCX XML import, structured editor, version deck, side-by-side version comparison with ATS score delta, keyword gap checks, 1-click tailored resumes, and Android-safe inline PDF/print preview. |
 | **Cover Letters** | Drafts in Executive, Technical, or Warm tones using your profile and resume highlights, with print-to-PDF export. |
 | **Interview Coach** | Field-adaptive Core, Behavioral (STAR), and Case questions with voice recording/transcription, scoring, STAR story bank, and answer bank. |
 | **Career Assistant** | Context-aware assistant wired to your active resume, jobs, pipeline, and overdue follow-ups. |
@@ -82,7 +82,8 @@ flowchart LR
   subgraph Cloud["Optional Supabase Backend"]
     Auth["Auth (Google PKCE / Email OTP)"]
     DB["Postgres + RLS\nprofiles • applications • resumes\ncover_letters • saved_searches • entitlements"]
-    Fn["Edge Functions\nai-proxy • job-import • check-saved-searches"]
+    Fn["Edge Functions\nai-proxy • job-import • check-saved-searches\nrazorpay-checkout • razorpay-webhook • play-verify"]
+    Releases["Public Storage: releases\nTable: app_releases"]
   end
 
   Feeds["Greenhouse • Lever • SmartRecruiters\nJobicy • Remotive • Arbeitnow"]
@@ -100,20 +101,22 @@ flowchart LR
 
 ## Editions
 
-| Feature | `pro` (`com.aivance.careeros`) | `foss` (`com.aivance.careeros.foss`) |
-|---|---|---|
-| Side-by-side Android install | Yes | Yes |
-| Local-first tracking, resumes, coaching | Unlimited | Unlimited |
-| Managed Cloud AI proxy | Free: 3 tailored apps/mo · Pro: Unlimited (`$6.99/mo` / `₹199–₹299/mo`) | Hidden (unmetered local / BYOK) |
-| Custom AI keys (Groq / OpenAI / Gemini / Ollama) | Collapsed under Advanced | Available under Advanced |
-| Self-hosted Supabase URL override | Build-time env | Runtime override in Settings |
-| Google Play Services / proprietary trackers | None | None (F-Droid clean) |
+| Feature | `pro` (`com.aivance.careeros`) | `play` (`com.aivance.careeros`) | `foss` (`com.aivance.careeros.foss`) |
+|---|---|---|---|
+| Distribution | Web PWA + direct APK (Supabase `app_releases` updater) | Google Play Store (`AAB`) | F-Droid clean / self-hosted APK |
+| Side-by-side install with `foss` | Yes | Yes | Yes |
+| Local-first tracking, resumes, coaching | Unlimited | Unlimited | Unlimited |
+| Managed Cloud AI proxy | Free: 3 tailored apps/mo · Pro: Unlimited | Free: 3 tailored apps/mo · Pro: Unlimited | Hidden (unmetered local / BYOK) |
+| Billing | Razorpay (`₹249/mo` or `₹1,999/yr`) | Google Play Billing (`$6.99/mo` or `$59.99/yr`) | None |
+| Custom AI keys (Groq / OpenAI / Gemini / Ollama) | Collapsed under Advanced | Collapsed under Advanced | Available under Advanced |
+| Self-hosted Supabase URL override | Build-time env | Build-time env | Runtime override in Settings |
+| Google Play Services / Billing SDK | None | `billing:7.1.1` only (`play` flavor) | None (F-Droid clean) |
 
 ---
 
 ## Quick Start
 
-**Requirements:** Node.js 20+, npm (JDK 17 + Android SDK for Android builds, `zip` for extension packaging).
+**Requirements:** Node.js 20+, npm (JDK 21 + Android SDK for Android builds, `zip` for extension packaging).
 
 ```bash
 npm install
@@ -132,21 +135,28 @@ Open `http://127.0.0.1:5173`. Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_
 | `npm test` | Run Vitest unit tests |
 | `npm run build` / `build:pro` | Build web app (`pro` edition) |
 | `npm run build:foss` | Build web app (`foss` edition) |
+| `npm run build:play` | Build web app (`play` edition) |
 | `npm run extension:zip` | Package Manifest V3 extension to `dist-extension/` |
 | `npm run android:apk:foss` | Build `foss` debug APK |
 | `npm run android:apk:pro` | Build `pro` debug APK |
+| `npm run android:apk:play` | Build `play` debug APK |
 | `npm run android:release:foss` | Build `foss` release APK (signed if keystore env vars set) |
 | `npm run android:release:pro` | Build `pro` release APK (signed if keystore env vars set) |
+| `npm run android:aab:play` | Build `play` release AAB for Google Play |
 
 ### Supabase Setup (Optional)
 
 1. Apply migrations in `supabase/migrations/`:
    - `20261227000000_init_aivance_v2.sql`
    - `20261227010000_push.sql`
+   - `20261227020000_v2_sync_billing_releases.sql`
+   - `20261227030000_grants_and_advisor_fixes.sql`
 2. Deploy Edge Functions in `supabase/functions/`:
    - `ai-proxy` (set `GROQ_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`)
    - `job-import` (SSRF-hardened JSON-LD/OpenGraph extractor)
-   - `check-saved-searches` (set `PUSH_CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`)
+   - `check-saved-searches` (set `PUSH_CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)
+   - `razorpay-checkout` & `razorpay-webhook` (set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_PLAN_MONTHLY_ID`, `RAZORPAY_PLAN_ANNUAL_ID`)
+   - `play-verify` (set `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE_NAME`)
 3. Fill in `.env` from `.env.example`.
 
 ---
@@ -159,9 +169,12 @@ npm run android:apk:foss
 
 # Pro debug APK  -> android/app/build/outputs/apk/pro/debug/app-pro-debug.apk
 npm run android:apk:pro
+
+# Play debug APK -> android/app/build/outputs/apk/play/debug/app-play-debug.apk
+npm run android:apk:play
 ```
 
-For signed release builds, export `AIVANCE_KEYSTORE_PATH`, `AIVANCE_KEYSTORE_PASSWORD`, `AIVANCE_KEY_ALIAS`, and `AIVANCE_KEY_PASSWORD` before running `android:release:foss` or `android:release:pro`.
+For signed release builds, export `AIVANCE_KEYSTORE_PATH`, `AIVANCE_KEYSTORE_PASSWORD`, `AIVANCE_KEY_ALIAS`, and `AIVANCE_KEY_PASSWORD` before running `android:release:foss`, `android:release:pro`, or `android:aab:play`.
 
 ---
 
@@ -181,7 +194,7 @@ For signed release builds, export `AIVANCE_KEYSTORE_PATH`, `AIVANCE_KEYSTORE_PAS
 npm run typecheck && npm test
 ```
 
-Tests live in `src/__tests__/` and cover universal career fields, URL normalization & deduplication, outreach placeholder rendering, non-tech cover letter/interview generation, free-tier quota gating, and IndexedDB `sync_queue` operations.
+Tests live in `src/__tests__/` and cover universal career fields, URL normalization & deduplication, outreach placeholder rendering, non-tech cover letter/interview generation, free-tier quota gating, IndexedDB `sync_queue` operations, resume diffing & ATS delta, updater semver/TTL caching, billing edition gating, and modal/layout accessibility.
 
 ---
 

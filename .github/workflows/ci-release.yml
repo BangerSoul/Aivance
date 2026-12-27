@@ -22,7 +22,11 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Setup Android SDK (API 35)
+        run: |
+          SDK_BIN=$(command -v sdkmanager || ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
+          yes | "$SDK_BIN" --licenses > /dev/null || true
+          "$SDK_BIN" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Install
         run: npm ci
       - name: Typecheck

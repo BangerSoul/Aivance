@@ -10,3 +10,4 @@ android/local.properties
 android/capacitor-cordova-android-plugins
 
 *.tsbuildinfo
+supabase/.temp/

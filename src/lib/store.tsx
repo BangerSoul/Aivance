@@ -381,6 +381,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       db.setAppState(sample).catch(() => {});
     },
     addCapturedApplication: (draft: CaptureDraft, stage: 'Discovery' | 'Applied' = 'Discovery') => {
+      // Prevent duplicate pipeline cards from repeated capture calls.
+      const norm = (v?: string) => (v ?? '').trim().toLowerCase();
+      const urlKey = norm(draft.url).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+      const existing = state.pipeline.find((p) => {
+        const pUrl = norm(p.jobUrl).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+        if (urlKey && pUrl && urlKey === pUrl) return true;
+        return norm(p.company) === norm(draft.company || 'Unknown company') && norm(p.role) === norm(draft.role || 'Untitled role');
+      });
+      if (existing) return existing.id;
       const id = uid('app');
       const now = nowIso();
       const rec: PipelineApplication = {

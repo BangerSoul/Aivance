@@ -17,6 +17,7 @@ export default function CaptureListener() {
   latest.current = { store, navigate };
 
   const lastHandled = useRef({ key: '', at: 0 });
+  const savingRef = useRef(false);
   const [draft, setDraft] = useState<CaptureInput | null>(null);
   const [role, setRole] = useState('');
   const [company, setCompany] = useState('');
@@ -45,6 +46,7 @@ export default function CaptureListener() {
   const close = useCallback(() => setDraft(null), []);
 
   const confirm = useCallback((stage: 'Discovery' | 'Applied') => {
+    if (savingRef.current) return;
     const { state, activeResume, addCapturedApplication, notify } = latest.current.store;
     const input: CaptureInput = { role, company, location: locationVal, url, origin: draft?.origin ?? 'share' };
     const app = buildCaptureApplication(input, latest.current.store.jobs, activeResume.name);
@@ -55,10 +57,12 @@ export default function CaptureListener() {
       navigate('/pipeline');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     addCapturedApplication({ role, company, location: locationVal, url, source: input.origin === 'extension' ? 'Extension' : 'Share' }, stage);
     notify(`Saved ${role || 'role'} at ${company || 'company'} as ${stage === 'Applied' ? 'Applied' : 'Saved for later'}`);
     setSaving(false);
+    savingRef.current = false;
     close();
     navigate('/pipeline');
   }, [role, company, locationVal, url, draft, close, navigate]);

@@ -38,6 +38,8 @@ export default function CaptureListener() {
     setLocationVal(input.location ?? '');
     setUrl(input.url ?? '');
     setDraft(input);
+    // Remove capture params so a refresh does not reopen the sheet.
+    try { latest.current.navigate(location.pathname, { replace: true }); } catch { /* noop */ }
   }, []);
 
   const close = useCallback(() => setDraft(null), []);

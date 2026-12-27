@@ -13,11 +13,14 @@ export default function InterviewCoach() {
   const [seconds, setSeconds] = useState(24);
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
+  const recordingRef = useRef(false);
+  const pausedRef = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState('Voice Answer Ready');
   const mediaRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recognitionRef = useRef<{ stop: () => void; start: () => void; pause?: () => void; resume?: () => void } | null>(null);
   const baseTranscriptRef = useRef('');
+  const finalTranscriptRef = useRef('');
   const [storyDraft, setStoryDraft] = useState({ title: '', situation: '', task: '', action: '', result: '' });
   const stories = interview.starStories ?? [];
   const savedAnswers = interview.savedAnswers ?? [];
@@ -50,6 +53,8 @@ export default function InterviewCoach() {
   };
 
   useEffect(() => () => stopVoice(), []);
+  useEffect(() => { recordingRef.current = recording; }, [recording]);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
 
   const setAnswer = (value: string) => {
     patchInterview({ answers: { ...state.interview.answers, [q.id]: value } });
@@ -76,25 +81,33 @@ export default function InterviewCoach() {
         try {
           const recognition = new SR() as unknown as {
             continuous: boolean; interimResults: boolean; lang: string;
-            onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-            stop: () => void; start: () => void; pause?: () => void; resume?: () => void;
+            onresult: (e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void;
+            stop: () => void; start: () => void; pause?: () => void; resume?: () => void; onend?: () => void;
           };
           baseTranscriptRef.current = answer;
+          finalTranscriptRef.current = '';
           recognition.continuous = true;
           recognition.interimResults = true;
           recognition.lang = state.settings.lang === 'en' ? 'en-US' : state.settings.lang;
           recognition.onresult = (event) => {
-            let finalText = '';
             let interim = '';
-            for (let i = 0; i < event.results.length; i++) {
+            const startIndex = typeof event.resultIndex === 'number' ? event.resultIndex : 0;
+            for (let i = startIndex; i < event.results.length; i++) {
               const res = event.results[i];
-              if (res[0]) {
-                if ((res as unknown as { isFinal?: boolean }).isFinal) finalText += res[0].transcript;
-                else interim += res[0].transcript;
+              if (!res || !res[0]) continue;
+              if ((res as unknown as { isFinal?: boolean }).isFinal) {
+                finalTranscriptRef.current += `${res[0].transcript} `;
+              } else {
+                interim += res[0].transcript;
               }
             }
             const base = baseTranscriptRef.current ? `${baseTranscriptRef.current} ` : '';
-            setAnswer(`${base}${finalText}${interim}`.trim());
+            setAnswer(`${base}${finalTranscriptRef.current}${interim}`.trim());
+          };
+          recognition.onend = () => {
+            if (recordingRef.current && !pausedRef.current) {
+              try { recognition.start(); } catch { /* noop */ }
+            }
           };
           recognition.start();
           recognitionRef.current = recognition;

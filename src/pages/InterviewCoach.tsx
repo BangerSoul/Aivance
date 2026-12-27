@@ -42,6 +42,8 @@ export default function InterviewCoach() {
   }, [recording, paused]);
 
   const stopVoice = () => {
+    recordingRef.current = false;
+    pausedRef.current = false;
     try {
       if (mediaRef.current && mediaRef.current.state !== 'inactive') mediaRef.current.stop();
     } catch { /* noop */ }
@@ -113,6 +115,8 @@ export default function InterviewCoach() {
           recognitionRef.current = recognition;
         } catch { /* speech recognition optional */ }
       }
+      recordingRef.current = true;
+      pausedRef.current = false;
       setSeconds(0);
       setRecording(true);
       setPaused(false);
@@ -131,11 +135,13 @@ export default function InterviewCoach() {
     if (paused) {
       try { mediaRef.current?.resume(); } catch { /* noop */ }
       try { recognitionRef.current?.resume?.(); } catch { /* noop */ }
+      pausedRef.current = false;
       setPaused(false);
       setVoiceStatus('Recording…');
     } else {
       try { mediaRef.current?.pause(); } catch { /* noop */ }
       try { recognitionRef.current?.pause?.(); } catch { /* noop */ }
+      pausedRef.current = true;
       setPaused(true);
       setVoiceStatus('Paused');
     }

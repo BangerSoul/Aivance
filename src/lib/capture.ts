@@ -13,8 +13,8 @@ export interface CaptureInput {
 export type CapturedApplication = Omit<PipelineApplication, 'id' | 'createdAt' | 'updatedAt'>;
 
 const SITE_NAMES = [
-  'linkedin', 'indeed', 'glassdoor', 'naukri', 'monster', 'ziprecruiter', 'wellfound',
-  'greenhouse', 'lever', 'workday', 'smartrecruiters', 'ashby', 'jobicy',
+  'linkedin', 'indeed', 'glassdoor', 'naukri', 'monster', 'ziprecruiter', 'wellfound', 'internshala', 'handshake',
+  'greenhouse', 'lever', 'workday', 'smartrecruiters', 'ashby', 'jobicy', 'remotive', 'arbeitnow', 'glassdoor',
 ];
 
 const SITE_PART_RE = /\b(jobs?|careers?|hiring|job search|job board|job posting)\b/i;
@@ -54,8 +54,8 @@ function hostOf(url?: string): string {
 }
 
 const HOST_LABELS: Record<string, string> = {
-  linkedin: 'LinkedIn', indeed: 'Indeed', glassdoor: 'Glassdoor', naukri: 'Naukri', wellfound: 'Wellfound',
-  greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday', smartrecruiters: 'SmartRecruiters', ashby: 'Ashby', jobicy: 'Jobicy',
+  linkedin: 'LinkedIn', indeed: 'Indeed', glassdoor: 'Glassdoor', naukri: 'Naukri', wellfound: 'Wellfound', internshala: 'Internshala', handshake: 'Handshake',
+  greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday', smartrecruiters: 'SmartRecruiters', ashby: 'Ashby', jobicy: 'Jobicy', remotive: 'Remotive', arbeitnow: 'Arbeitnow',
 };
 
 function companyFromHost(url?: string): string {
@@ -148,12 +148,17 @@ const SOURCE_LABELS: Array<[RegExp, string]> = [
   [/indeed\./i, 'Indeed'],
   [/glassdoor\./i, 'Glassdoor'],
   [/naukri\./i, 'Naukri'],
+  [/internshala\./i, 'Internshala'],
+  [/handshake\./i, 'Handshake'],
   [/wellfound\./i, 'Wellfound'],
   [/greenhouse\.io/i, 'Greenhouse'],
   [/lever\.co/i, 'Lever'],
   [/smartrecruiters\./i, 'SmartRecruiters'],
   [/myworkdayjobs\.|workday\./i, 'Workday'],
   [/ashbyhq\./i, 'Ashby'],
+  [/jobicy\./i, 'Jobicy'],
+  [/remotive\./i, 'Remotive'],
+  [/arbeitnow\./i, 'Arbeitnow'],
 ];
 
 function sourceLabel(input: CaptureInput): string {

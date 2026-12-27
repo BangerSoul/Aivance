@@ -3,9 +3,9 @@ import { QUESTIONS, type InterviewQuestion } from '../data/seed';
 import { extractKeywords } from './engine';
 
 const FOCUS_KEYS: Record<CoachFocus, string> = {
-  'System Design': 'sd',
+  'Core Role Skills': 'core',
   'Behavioral (STAR)': 'beh',
-  'Kotlin & Compose': 'tech',
+  'Problem Solving & Cases': 'cases',
 };
 
 const GENERIC_TERMS = new Set(['experience', 'knowledge', 'familiarity', 'strong', 'working', 'using', 'with', 'and', 'the']);
@@ -52,9 +52,7 @@ export function interviewQuestionsForJob(job: Job | null, focus: CoachFocus): In
   const secondary = terms[1] ?? primary;
   const tertiary = terms[2] ?? secondary;
   const termList = listTerms(terms.slice(0, 3).map((term) => term));
-  const stack = /ios|swift/i.test(`${job.title} ${job.description}`) && !/android|kotlin/i.test(`${job.title} ${job.description}`)
-    ? 'Swift'
-    : 'Kotlin';
+  const stack = 'your stack';
   const domain = clean(job.summary || job.description, 100);
   const role = job.title;
   const company = job.company;
@@ -62,7 +60,7 @@ export function interviewQuestionsForJob(job: Job | null, focus: CoachFocus): In
 
   let prompts: Array<{ prompt: string; keyPoints: string[] }>;
 
-  if (focus === 'System Design') {
+  if (focus === 'Problem Solving & Cases') {
     prompts = [
       {
         prompt: `Design the main system behind the ${role} role at ${company}. Walk through the components, data flow and failure modes.`,

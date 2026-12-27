@@ -13,7 +13,7 @@ export interface FollowUpReminder {
 }
 
 function activityTime(app: PipelineApplication): number {
-  const updated = Date.parse(app.updatedAt);
+  const updated = app.updatedAt ? Date.parse(app.updatedAt) : NaN;
   if (Number.isFinite(updated)) return updated;
   const created = Date.parse(app.createdAt);
   return Number.isFinite(created) ? created : Date.now();

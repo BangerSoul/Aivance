@@ -1,15 +1,8 @@
 import type { CoachFocus, Job, Profile, ResumeVersion, Tone } from '../types';
 import { QUESTIONS, ROADMAPS, countryByCode, type InterviewQuestion } from '../data/seed';
+import { UNIVERSAL_SKILLS } from './careers';
 
-const SKILL_TAXONOMY = [
-  'Jetpack Compose', 'Kotlin Coroutines', 'Kotlin Flow', 'Modular Architecture', 'WCAG Accessibility', 'Baseline Profiles',
-  'Offline-First', 'System Design', 'Unit Testing', 'Convention Plugins', 'Technical Leadership',
-  'Kotlin', 'Coroutines', 'Flow', 'Room', 'MVVM', 'CI/CD', 'Gradle', 'Retrofit', 'WorkManager', 'Encryption',
-  'Accessibility', 'Compose', 'REST', 'GraphQL', 'Dagger', 'Hilt', 'Testing', 'Performance', 'Security', 'SQL',
-  'LLM Applications', 'Prompt Engineering', 'Embeddings', 'Vector Search', 'Evaluation', 'Guardrails', 'MLOps', 'Observability',
-  'React', 'TypeScript', 'Design Tokens', 'State Management', 'Web Performance', 'CSS Architecture', 'Component Design',
-  'User Research', 'A/B Testing', 'Product Analytics', 'Pricing', 'Unit Economics', 'Roadmapping', 'Product Sense',
-];
+const SKILL_TAXONOMY = UNIVERSAL_SKILLS;
 
 // Longest terms first so "Kotlin Coroutines" wins over "Kotlin" and "Coroutines".
 const TERMS = [...SKILL_TAXONOMY].sort((a, b) => b.length - a.length);
@@ -17,18 +10,13 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const OUTREACH_TEMPLATE = `Hi {{recruiter}},
 
-I'm {{name}}, a {{targetRole}} with {{years}}+ years building Kotlin and Jetpack Compose apps. I'm excited about the {{role}} role at {{company}}.
+I'm {{name}}, a {{targetRole}} with {{years}}+ years of relevant experience. I'm excited about the {{role}} role at {{company}}.
 
-Highlights relevant to the team:
-• Reduced Android cold start by 34% and migrated 18 screens to Jetpack Compose.
-• Built an offline-first Room sync engine serving 2M+ monthly users.
-• Introduced modular Gradle builds and CI/CD, cutting build time by 41%.
-
-I applied via {{portal}} and would love to connect about how I can help {{company}}'s mobile team. My resume and portfolio are attached.
+I applied via {{portal}} and would welcome the chance to discuss how I can contribute to your team. My resume and portfolio are attached.
 
 Best regards,
 {{name}}
-{{email}} • {{phone}} • {{github}}`;
+{{email}} • {{phone}} • {{portfolio}}`;
 
 export function jobText(job: Job): string {
   return [job.title, job.summary, job.description].join(' ');
@@ -80,7 +68,7 @@ export function optimizeSummary(resume: ResumeVersion, jd: string, years: number
   const role = jobTitle ?? resume.role;
   const core = m.matched.slice(0, 4).join(', ');
   const add = m.missing.length ? ` Skilled in ${m.missing.slice(0, 3).join(', ')} with a focus on ${role} outcomes.` : '';
-  return `${role} with ${years}+ years of experience delivering production Android products using ${core || 'Kotlin and Jetpack Compose'}.${add} Proven record of modular architecture, accessible interfaces and reliable releases at scale.`;
+  return `${role} with ${years}+ years of experience delivering results using ${core || 'relevant skills'}.${add} Proven record of quality work and reliable delivery.`;
 }
 
 export function optimizeResumeWithKeywords(resume: ResumeVersion, keywords: string[]): ResumeVersion {
@@ -143,7 +131,7 @@ export function recruiterOutreach(profile: Profile, company: string, role: strin
     portal,
     email: profile.email,
     phone: profile.phone,
-    github: profile.github,
+    github: profile.portfolioUrl,
   };
   return OUTREACH_TEMPLATE.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match);
 }
@@ -256,7 +244,7 @@ export function localAssistantReply(question: string, ctx: AssistantContext): st
   }
 
   if (/(roadmap|learn|next step|skill|milestone|course)/.test(q)) {
-    const track = ROADMAPS[ctx.profile.track];
+    const track = ROADMAPS[ctx.profile.careerField];
     const next = track.milestones.find((m) => !ctx.roadmapDone.includes(m.id));
     const done = track.milestones.filter((m) => ctx.roadmapDone.includes(m.id)).length;
     if (!next) return `You completed all ${track.milestones.length} milestones in the ${track.label} path. Move your target track in Profile to keep growing.`;
@@ -264,7 +252,7 @@ export function localAssistantReply(question: string, ctx: AssistantContext): st
   }
 
   if (/(interview|mock|prep|question|behavioral|system design|kotlin compose)/.test(q)) {
-    const focus: CoachFocus = /behavioral|\bstar\b/.test(q) ? 'Behavioral (STAR)' : /kotlin|compose/.test(q) ? 'Kotlin & Compose' : 'System Design';
+    const focus: CoachFocus = /behavioral|\bstar\b/.test(q) ? 'Behavioral (STAR)' : /case|problem/.test(q) ? 'Problem Solving & Cases' : 'Core Role Skills';
     const qs = questionsForFocus(focus);
     const pick = qs[ctx.interviewCount % qs.length];
     return `Let's practice ${focus}. You have logged ${ctx.interviewCount} mock answer${ctx.interviewCount === 1 ? '' : 's'} so far.\n\nQuestion: ${pick.prompt}\n\nA strong answer mentions: ${pick.keyPoints.slice(0, 5).join(', ')}. Open Interview Coach to record or type your answer and get a score.`;

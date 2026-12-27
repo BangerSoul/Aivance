@@ -16,13 +16,12 @@ export interface JobsSnapshot {
   sources: SourceResult[];
 }
 
-const ROLE_RE = /\b(android|mobile|kotlin|flutter|ios|native apps?|react[- ]native)\b/i;
-const EXCLUDE_RE = /\b(designer|design|qa|qe|quality|test|sdet|manager|head|director|commercial|sales|marketing|recruiter|backend|back-end)\b/i;
 const MAX_DESCRIPTION = 6000;
 const REQUEST_TIMEOUT_MS = 20000;
 const JOBS_CACHE_KEY = 'aivance.jobs.v1';
 
-const isMobileRole = (title: string) => ROLE_RE.test(title) && !EXCLUDE_RE.test(title);
+// Universal: include all roles across industries.
+const isMobileRole = (_title: string) => true;
 
 async function fetchJson<T>(url: string): Promise<T> {
   const controller = new AbortController();
@@ -500,7 +499,7 @@ interface JobicyJob {
   salaryPeriod?: string;
 }
 
-const JOBICY_TAGS = ['android', 'kotlin'];
+const JOBICY_TAGS = ['marketing', 'business', 'design', 'finance', 'customer-support', 'hr', 'healthcare', 'data-science', 'dev', 'management'];
 
 async function fetchJobicy(): Promise<Job[]> {
   const pages = await Promise.all(JOBICY_TAGS.map((tag) =>
@@ -543,11 +542,52 @@ interface Fetcher {
   run: () => Promise<Job[]>;
 }
 
+async function fetchRemotive(): Promise<Job[]> {
+  const data = await fetchJson<{ jobs?: Array<{ id: number; url: string; title: string; company_name: string; candidate_required_location?: string; job_type?: string; publication_date?: string; description?: string; salary?: string }> }>('https://remotive.com/api/remote-jobs?limit=100');
+  return (data.jobs ?? []).map((j) => buildJob({
+    id: `remotive-${j.id}`,
+    title: j.title,
+    company: j.company_name,
+    source: 'Remotive',
+    sourceType: 'Portal',
+    reqId: String(j.id),
+    applyUrl: j.url,
+    location: j.candidate_required_location ?? 'Remote',
+    fallbackCity: 'Remote',
+    workplace: 'Remote',
+    type: mapType(j.job_type ?? j.title),
+    postedAt: j.publication_date,
+    description: htmlToText(j.description ?? ''),
+    salaryLabel: j.salary || 'Salary not listed',
+  }));
+}
+
+async function fetchArbeitnow(): Promise<Job[]> {
+  const data = await fetchJson<{ data?: Array<{ slug: string; company_name: string; title: string; description: string; remote: boolean; url: string; tags?: string[]; created_at: number; location?: string }> }>('https://www.arbeitnow.com/api/job-board-api');
+  return (data.data ?? []).map((j) => buildJob({
+    id: `arbeitnow-${j.slug}`,
+    title: j.title,
+    company: j.company_name,
+    source: 'Arbeitnow',
+    sourceType: 'Portal',
+    reqId: j.slug.slice(0, 8),
+    applyUrl: j.url,
+    location: j.location ?? (j.remote ? 'Remote' : ''),
+    fallbackCity: j.remote ? 'Remote' : 'Multiple locations',
+    workplace: j.remote ? 'Remote' : 'On-site',
+    type: typeFromTitle(j.title),
+    postedAt: new Date(j.created_at * 1000).toISOString(),
+    description: htmlToText(j.description ?? ''),
+  }));
+}
+
 const FETCHERS: Fetcher[] = [
   { id: 'greenhouse', name: 'Greenhouse', kind: 'Direct', detail: `${GREENHOUSE_BOARDS.length} company career boards`, run: fetchGreenhouse },
   { id: 'lever', name: 'Lever', kind: 'Direct', detail: LEVER_BOARDS.map((b) => b.name).join(', '), run: fetchLever },
   { id: 'smartrecruiters', name: 'SmartRecruiters', kind: 'Direct', detail: SMART_RECRUITERS_BOARDS.map((b) => b.name).join(', '), run: fetchSmartRecruiters },
-  { id: 'jobicy', name: 'Jobicy', kind: 'Portal', detail: 'Remote job API (Android, Kotlin)', run: fetchJobicy },
+  { id: 'jobicy', name: 'Jobicy', kind: 'Portal', detail: 'Remote jobs across industries', run: fetchJobicy },
+  { id: 'remotive', name: 'Remotive', kind: 'Portal', detail: 'Remote jobs worldwide', run: fetchRemotive },
+  { id: 'arbeitnow', name: 'Arbeitnow', kind: 'Portal', detail: 'Jobs in Europe and remote', run: fetchArbeitnow },
 ];
 
 function errorText(reason: unknown): string {
@@ -573,8 +613,35 @@ export async function fetchLiveJobs(): Promise<JobsSnapshot> {
     }
   });
   if (sources.every((s) => !s.ok)) throw new Error('All job sources failed');
-  const jobs = Array.from(new Map(all.map((j) => [j.id, j])).values());
+  // Dedup by normalized apply URL, then (company + title)
+  const seen = new Set<string>();
+  const jobs: Job[] = [];
+  for (const j of all) {
+    const key = normalizeJobUrl(j.applyUrl) || `${j.company.toLowerCase()}::${j.title.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    jobs.push(j);
+  }
   return { fetchedAt: Date.now(), jobs, sources };
+}
+
+export function normalizeJobUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gh_src','ref','source'].forEach((p) => u.searchParams.delete(p));
+    return u.toString().toLowerCase();
+  } catch {
+    return url.toLowerCase();
+  }
+}
+
+export function freshnessLabel(postedAt: string): string {
+  const days = Math.floor((Date.now() - Date.parse(postedAt)) / 86400000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return '1d ago';
+  if (days < 7) return `${days}d ago`;
+  if (days < 14) return 'This week';
+  return `${Math.floor(days / 7)}w ago`;
 }
 
 export function readJobsCache(): JobsSnapshot | null {

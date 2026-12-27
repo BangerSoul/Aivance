@@ -4,7 +4,7 @@ export interface ResumeProfileHints {
   name?: string;
   email?: string;
   phone?: string;
-  github?: string;
+  portfolioUrl?: string;
   linkedin?: string;
 }
 
@@ -20,16 +20,10 @@ const BULLET_CHARS = /^\s*[-•*·▪◦‣●○■□➢➤✓✔–—]/;
 const ROLE_WORD_RE = /\b(engineer|developer|programmer|architect|manager|analyst|scientist|designer|consultant|specialist|lead|director|intern|associate|administrator|devops|sre|mobile|android|ios|software|frontend|front-end|backend|back-end|full[- ]stack|product|qa|quality|tester|writer|accountant|teacher|nurse|officer|executive|coordinator)\b/i;
 const DEGREE_RE = /\b(B\.?\s?E\.?|B\.?\s?Tech|B\.?\s?Sc|Bachelor|Master|M\.?\s?Tech|M\.?\s?Sc|MBA|M\.?B\.?A|Ph\.?\s?D|Doctorate|Diploma|Associate|University|College|Institute|Polytechnic)\b/i;
 
-const SKILL_VOCAB = [
-  'Android', 'Kotlin', 'Java', 'Jetpack Compose', 'Coroutines', 'Kotlin Flow', 'Room', 'MVVM', 'MVP',
-  'Clean Architecture', 'Retrofit', 'OkHttp', 'Dagger', 'Hilt', 'Gradle', 'CI/CD', 'GitHub Actions',
-  'Jenkins', 'Unit Testing', 'JUnit', 'Espresso', 'Mockito', 'Firebase', 'SQLite', 'SQL', 'REST',
-  'GraphQL', 'Git', 'Agile', 'Scrum', 'Jira', 'Material Design', 'Accessibility', 'Jetpack Navigation',
-  'WorkManager', 'Paging', 'Baseline Profiles', 'Kotlin Multiplatform', 'Python', 'JavaScript',
-  'TypeScript', 'React', 'React Native', 'Node.js', 'Flutter', 'Dart', 'Swift', 'SwiftUI', 'iOS',
-  'AWS', 'Azure', 'Google Cloud', 'Docker', 'Kubernetes', 'Linux', 'Figma', 'MongoDB', 'PostgreSQL',
-  'Redis', 'Kafka', 'Microservices',
-];
+import { UNIVERSAL_SKILLS, detectCareerField as detectField } from './careers';
+export { detectField as detectCareerField };
+
+const SKILL_VOCAB = UNIVERSAL_SKILLS;
 
 const cleanSpaces = (value: string) => value.replace(/\s+/g, ' ').trim();
 
@@ -477,7 +471,7 @@ export function parseResumeText(
       ...(name ? { name } : {}),
       ...(email ? { email } : {}),
       ...(phone ? { phone } : {}),
-      ...(github ? { github } : {}),
+      ...(github ? { portfolioUrl: github } : {}),
       ...(linkedin ? { linkedin } : {}),
     },
   };

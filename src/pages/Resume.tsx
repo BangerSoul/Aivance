@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { analyzeMatch, jobText, optimizeResumeWithKeywords, optimizeSummary } from '../lib/engine';
-import { askRemoteAI, isRemoteConfigured } from '../lib/ai';
+import { askRemoteAI, isRemoteConfigured, askManagedAI } from '../lib/ai';
 import { importResumeFile } from '../lib/resumeImport';
 import { printResume } from '../components/ui';
 import type { ResumeVersion } from '../types';
@@ -10,7 +10,7 @@ import type { ResumeVersion } from '../types';
 type Tab = 'ats' | 'versions' | 'editor';
 
 export default function Resume() {
-  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading } = useStore();
+  const { state, activeResume, saveResume, addResume, setActiveResume, updateProfile, notify, jobs, jobById, jobsLoading, quota, canUseManagedAI, consumeManagedAI } = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('ats');
   const [jobId, setJobId] = useState('');
@@ -100,7 +100,23 @@ export default function Resume() {
     setOptimizing(true);
     let summary = optimizeSummary(activeResume, jd, state.profile.experienceYears, job.title);
     let note = 'Summary optimized with local engine';
-    if (isRemoteConfigured(state.settings)) {
+    const appKey = `${job.id}::summary`;
+    if (canUseManagedAI(appKey)) {
+      const managed = await askManagedAI(
+        'resume_summary',
+        'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
+        `Rewrite this resume summary for the role "${job.title}" at ${job.company}.\nCurrent summary: ${activeResume.summary}\nJob description: ${jd}\nInclude missing keywords: ${match.missing.join(', ') || 'none'}.\nCandidate: ${state.profile.experienceYears}+ years, skills: ${activeResume.skills.join(', ')}.`,
+        appKey,
+      );
+      if (managed.text) {
+        summary = managed.text;
+        consumeManagedAI(appKey);
+        note = 'Summary optimized with managed AI';
+      } else if (managed.error === 'QUOTA_EXCEEDED') {
+        note = 'Free quota reached — using local engine';
+      }
+    }
+    if (isRemoteConfigured(state.settings) && note === 'Summary optimized with local engine') {
       const remote = await askRemoteAI(
         state.settings,
         'You are an ATS resume writer. Return only a 2-sentence professional summary, no markdown.',
@@ -109,8 +125,6 @@ export default function Resume() {
       if (remote) {
         summary = remote;
         note = 'Summary optimized with cloud AI';
-      } else {
-        note = 'Cloud AI unavailable — optimized with local engine';
       }
     }
     saveResume({
@@ -232,6 +246,7 @@ export default function Resume() {
                 <hr className="divider" />
                 <div className="row between wrap">
                   <span className="strong">Summary Optimization</span>
+                  <span className="chip outline sm">{quota.remaining} of {quota.limit} AI tailors left this month</span>
                   <button className="btn btn-primary btn-sm" onClick={runOptimize} disabled={optimizing}>
                     <span className="ms sm">auto_fix_high</span> {optimizing ? 'Optimizing…' : 'Optimize Summary Section'}
                   </button>
@@ -273,7 +288,7 @@ export default function Resume() {
                     <span className="mono small" style={{ color: isActive ? 'var(--on-teal)' : 'var(--emerald)' }}>{m.score}% ATS</span>
                   </div>
                   <h3 className="h3 mt-12">{r.name}</h3>
-                  <div className="small muted mt-4">{r.role} • Updated {new Date(r.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                  <div className="small muted mt-4">{r.role} • Updated {new Date(r.updatedAt ?? Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
                   <p className="small mt-8" style={{ opacity: 0.85, lineHeight: 1.55 }}>{r.summary}</p>
                   <div className="row wrap mt-12" style={{ gap: 6 }}>
                     {r.skills.slice(0, 6).map((s) => <span key={s} className={`chip sm ${isActive ? 'mint' : 'muted'}`}>{s}</span>)}

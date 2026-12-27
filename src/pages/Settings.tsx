@@ -286,21 +286,8 @@ export default function Settings() {
       {section === 'portals' ? (
         <div className="split">
           <section className="card">
-            <h2 className="h2">Company Outreach Provider</h2>
-            <p className="small muted mt-4">Recruiter notes open in your mail app with To, Subject and Body filled. Nothing is sent automatically from this app.</p>
-            <div className="mt-12">
-              <span className="field-label">Provider</span>
-              <div className="seg">
-                {(['Resend', 'Gmail', 'SMTP'] as const).map((p) => (
-                  <button key={p} className={s.outreachProvider === p ? 'active' : ''} onClick={() => updateSettings({ outreachProvider: p })}>{p === 'Gmail' ? 'Gmail OAuth Bridge' : p === 'SMTP' ? 'Custom SMTP' : 'Resend API'}</button>
-                ))}
-              </div>
-            </div>
-            <label className="mt-16" style={{ display: 'block' }}>
-              <span className="field-label">Sender Email</span>
-              <input className="field" value={s.senderEmail} onChange={(e) => updateSettings({ senderEmail: e.target.value })} placeholder="you@example.com" />
-            </label>
-            <div className="notice mt-12"><span className="ms sm">mail</span><span>Outreach provider sending is not enabled in this local build. Drafts copy or open in your own mail client.</span></div>
+            <h2 className="h2">Live Job Feeds</h2>
+            <p className="small muted mt-4">Roles are fetched directly in your browser from public job boards.</p>
           </section>
           <div className="stack">
             <section className="card tight">
@@ -325,18 +312,6 @@ export default function Settings() {
                 <span className="tiny muted">Synced {syncedAgo(jobsFetchedAt)}</span>
               </div>
               <p className="tiny muted mt-8">Roles are fetched directly in your browser from public company boards (Greenhouse, Lever, SmartRecruiters) and the Jobicy remote job API. No AiVance server is involved.</p>
-            </section>
-            <section className="card tight">
-              <div className="kv-row">
-                <div>
-                  <div className="small strong">Hide Sponsored Cards</div>
-                  <div className="tiny muted">Mutes Google Ads &amp; Meta placements across Career HQ and Jobs.</div>
-                </div>
-                <label className="switch">
-                  <input type="checkbox" checked={s.hideAds} onChange={(e) => updateSettings({ hideAds: e.target.checked })} />
-                  <span />
-                </label>
-              </div>
             </section>
           </div>
         </div>

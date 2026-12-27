@@ -263,17 +263,6 @@ export default function Jobs() {
         )}
       </div>
 
-      {!state.settings.hideAds ? (
-        <div className="sponsored">
-          <span className="tag ghost">Sponsored • Meta</span>
-          <div className="ad-body">
-            <b>Meta Careers — Staff Mobile &amp; Applied AI Engineering</b>
-            <span className="small muted">Relevant to your search • Remote-friendly &amp; engineering hubs. Matched locally to your search query; resume text is never shared.</span>
-          </div>
-          <button className="btn btn-peri btn-sm" onClick={() => notify('Opening Meta careers (demo)')}>View Roles</button>
-          <button className="icon-btn" aria-label="Hide ads" onClick={() => updateSettings({ hideAds: true })}><span className="ms sm">close</span></button>
-        </div>
-      ) : null}
     </div>
   );
 }

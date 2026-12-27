@@ -67,7 +67,7 @@ export default function Assistant() {
     let reply = local;
     let note = 'Answered by the built-in local engine';
     if (isRemoteConfigured(state.settings)) {
-      const track = ROADMAPS[state.profile.track];
+      const track = ROADMAPS[state.profile.careerField];
       const system = `You are AiVance, a concise career assistant for ${state.profile.name}, targeting ${state.profile.targetRole} in ${state.profile.location}. Answer in at most 140 words. Use only this context:
 Resume: ${activeResume.name}. Summary: ${activeResume.summary}. Skills: ${activeResume.skills.join(', ')}.
 Pipeline: ${state.pipeline.map((p) => `${p.company} ${p.role} (${p.stage})`).join('; ')}.

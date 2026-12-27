@@ -98,7 +98,7 @@ export const escapeHtml = (s: string) =>
 export function printResume(resume: ResumeVersion, profile: Profile): boolean {
   const html = `
     <h1>${escapeHtml(resume.role)}</h1>
-    <div class="meta">${escapeHtml(profile.name)} • ${escapeHtml(profile.email)} • ${escapeHtml(profile.phone)} • ${escapeHtml(profile.github)}</div>
+    <div class="meta">${escapeHtml(profile.name)} • ${escapeHtml(profile.email)} • ${escapeHtml(profile.phone)} • ${escapeHtml(profile.portfolioUrl)}</div>
     <h3>Professional Summary</h3><p>${escapeHtml(resume.summary)}</p>
     <h3>Core Skills</h3><p>${escapeHtml(resume.skills.join(' • '))}</p>
     <h3>Experience</h3>

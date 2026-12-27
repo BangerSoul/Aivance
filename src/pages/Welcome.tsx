@@ -4,15 +4,11 @@ import { Brand } from '../components/Logo';
 import { useStore } from '../lib/store';
 import { LANGS } from '../lib/i18n';
 import { APP_VERSION, COUNTRIES } from '../data/seed';
+import { CAREER_FIELDS } from '../lib/careers';
 import { PROVIDERS, providerInfo } from '../lib/ai';
-import type { AIProvider, Track } from '../types';
+import type { AIProvider, CareerField } from '../types';
 
-const TRACKS: Array<{ id: Track; label: string; desc: string }> = [
-  { id: 'mobile', label: 'Mobile / Android', desc: 'Compose, Kotlin, system design' },
-  { id: 'product', label: 'Product Lead', desc: 'Discovery, metrics, roadmap' },
-  { id: 'ai', label: 'AI / ML', desc: 'LLM apps, evals, RAG' },
-  { id: 'frontend', label: 'Frontend / Design Systems', desc: 'React, accessibility, tokens' },
-];
+const TRACKS: Array<{ id: CareerField; label: string; desc: string }> = CAREER_FIELDS.map((f) => ({ id: f.id, label: f.label, desc: '' }));
 
 const STEPS = ['1. Region & Language', '2. Target Profile', '3. AI Engine'];
 
@@ -24,7 +20,7 @@ export default function Welcome() {
   const [countryCode, setCountryCode] = useState(state.settings.countryCode);
   const [name, setName] = useState(state.profile.name);
   const [targetRole, setTargetRole] = useState(state.profile.targetRole);
-  const [track, setTrack] = useState<Track>(state.profile.track);
+  const [track, setTrack] = useState<CareerField>(state.profile.careerField);
   const [skills, setSkills] = useState(state.profile.skills.join(', '));
   const [provider, setProvider] = useState<AIProvider>(state.settings.aiProvider);
   const [key, setKey] = useState(state.settings.aiKey);
@@ -47,7 +43,7 @@ export default function Welcome() {
     updateProfile({
       name: name.trim(),
       targetRole: targetRole.trim(),
-      track,
+      careerField: track,
       skills: skills.split(',').map((s) => s.trim()).filter(Boolean),
     });
     updateSettings({

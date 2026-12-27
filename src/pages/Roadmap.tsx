@@ -6,7 +6,7 @@ import { ROADMAPS, countryByCode } from '../data/seed';
 export default function Roadmap() {
   const { state, toggleMilestone, notify } = useStore();
   const { profile, roadmapDone } = state;
-  const track = ROADMAPS[profile.track];
+  const track = ROADMAPS[profile.careerField];
   const country = countryByCode(profile.countryCode);
   const doneCount = track.milestones.filter((m) => roadmapDone.includes(m.id)).length;
   const pct = Math.round((doneCount / track.milestones.length) * 100);

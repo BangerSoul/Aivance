@@ -13,7 +13,7 @@ export default function Home() {
   const { profile, settings, pipeline, savedJobIds, roadmapDone } = state;
   const country = countryByCode(settings.countryCode);
 
-  const resume = state.resumes.find((r) => r.id === state.activeResumeId) ?? state.resumes[0];
+  const resume = state.resumes.find((r) => r.id === state.activeResumeId) ?? state.resumes[0] ?? ({ id: 'res-blank', name: 'Resume', role: profile.targetRole || 'Professional', summary: '', skills: [], experience: [], education: '', updatedAt: new Date().toISOString(), syncStatus: 'local' } as any);
 
   const marketJobs = jobs.filter((j) => j.countryCode === settings.countryCode || j.countryCode === 'WW');
   const featuredJobs = marketJobs.length ? marketJobs : jobs;
@@ -26,7 +26,7 @@ export default function Home() {
   const missing = activeMatch?.missing ?? [];
   const nextStep = targetJob && activeMatch
     ? (missing.length
-      ? `Next step: Add ${missing[0]} to ${resume.name.split(' (')[0]} (+${Math.round(100 / Math.max(1, activeMatch.keywords.length))}% ATS).`
+      ? `Next step: Add ${missing[0]} to ${resume?.name?.split(' (')[0] ?? 'your resume'} (+${Math.round(100 / Math.max(1, activeMatch.keywords.length))}% ATS).`
       : `Next step: Your resume covers every keyword for ${targetJob.title}. Tailor a cover letter.`)
     : jobsLoading ? 'Syncing live job sources for your market…' : 'Open Jobs to refresh live job sources for your market.';
 
@@ -43,7 +43,7 @@ export default function Home() {
   const pending = pipeline.filter((p) => p.stage === 'Discovery' && !p.closed);
   const followUps = reminders.length;
   const topCompanies = Array.from(new Set(featuredJobs.map((j) => j.company))).slice(0, 3);
-  const track = ROADMAPS[profile.track];
+  const track = ROADMAPS[profile.careerField];
   const liveSources = jobSources.filter((s) => s.ok);
   const sourceNames = liveSources.map((s) => s.name).join(', ') || 'live job feeds';
 
@@ -292,19 +292,6 @@ export default function Home() {
         </section>
       </div>
 
-      {!settings.hideAds ? (
-        <div className="sponsored">
-          <span className="tag ghost">Sponsored • Google Ads</span>
-          <div className="ad-body">
-            <b>Google Cloud Professional Architect Prep — Staff System Design</b>
-            <span className="small muted">Relevant to your target role • Curated learning track without leaving your Career OS.</span>
-          </div>
-          <button className="btn btn-teal btn-sm" onClick={() => notify('Saved to your learning list')}>Learn More</button>
-          <button className="icon-btn" aria-label="Hide sponsored card" onClick={() => updateSettings({ hideAds: true })}>
-            <span className="ms sm">close</span>
-          </button>
-        </div>
-      ) : null}
 
     </div>
   );

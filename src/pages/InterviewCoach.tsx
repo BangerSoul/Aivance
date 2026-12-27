@@ -4,7 +4,7 @@ import { analyzeInterviewAnswer } from '../lib/engine';
 import { interviewQuestionsForJob } from '../lib/interview';
 import type { CoachFocus, SavedAnswer, StarStory } from '../types';
 
-const FOCUSES: CoachFocus[] = ['System Design', 'Behavioral (STAR)', 'Kotlin & Compose'];
+const FOCUSES: CoachFocus[] = ['Core Role Skills', 'Behavioral (STAR)', 'Problem Solving & Cases'];
 const BAR_HEIGHTS = [14, 26, 20, 32, 12, 28, 34, 16, 24, 30, 14, 26, 10, 22, 34, 28, 18, 12, 24, 32, 16, 28, 20, 12];
 
 export default function InterviewCoach() {

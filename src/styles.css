@@ -466,11 +466,11 @@ select.field { padding-inline-end: 32px; }
 .welcome-step.done { color: var(--emerald); }
 .welcome-card { padding: 22px; }
 .welcome-card h3 { font-family: var(--font-display); font-size: 17px; font-weight: 700; margin-bottom: 4px; }
-.track-tile { padding: 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface-2); text-align: start; display: flex; flex-direction: column; gap: 4px; transition: 120ms ease-out; }
-.track-tile:hover { border-color: var(--emerald); }
-.track-tile.active { background: var(--teal); border-color: var(--on-teal); color: #fff; }
-.track-tile b { font-family: var(--font-display); font-size: 14px; }
-.track-tile span { font-size: 11.5px; opacity: 0.75; }
+.careerField-tile { padding: 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface-2); text-align: start; display: flex; flex-direction: column; gap: 4px; transition: 120ms ease-out; }
+.careerField-tile:hover { border-color: var(--emerald); }
+.careerField-tile.active { background: var(--teal); border-color: var(--on-teal); color: #fff; }
+.careerField-tile b { font-family: var(--font-display); font-size: 14px; }
+.careerField-tile span { font-size: 11.5px; opacity: 0.75; }
 
 /* ---------- Modal ---------- */
 .modal-backdrop { position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 16px; animation: fade-in 150ms ease-out; }

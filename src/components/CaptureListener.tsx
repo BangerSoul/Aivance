@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import {
@@ -8,7 +8,6 @@ import {
   parseSharedText,
   type CaptureInput,
 } from '../lib/capture';
-import { initShareTarget } from '../lib/shareTarget';
 
 export default function CaptureListener() {
   const store = useStore();
@@ -18,61 +17,104 @@ export default function CaptureListener() {
   latest.current = { store, navigate };
 
   const lastHandled = useRef({ key: '', at: 0 });
+  const [draft, setDraft] = useState<CaptureInput | null>(null);
+  const [role, setRole] = useState('');
+  const [company, setCompany] = useState('');
+  const [locationVal, setLocationVal] = useState('');
+  const [url, setUrl] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleCapture = useCallback((input: CaptureInput) => {
-    const { state, activeResume, addApplication, updateApplication, toggleSaved, notify, jobs } = latest.current.store;
-    const { navigate } = latest.current;
+  const openSheet = useCallback((input: CaptureInput) => {
     const key = `${input.role ?? ''}|${input.company ?? ''}|${input.url ?? ''}`;
     const now = Date.now();
     if (key === lastHandled.current.key && now - lastHandled.current.at < 4000) return;
     lastHandled.current = { key, at: now };
-
-    if (!state.settings.extensionCapture) {
-      notify('Job capture is off in Settings → Tracking');
-      navigate('/pipeline');
+    if (!latest.current.store.state.settings.extensionCapture) {
+      latest.current.store.notify('Job capture is off in Settings → Tracking');
       return;
     }
+    setRole(input.role ?? '');
+    setCompany(input.company ?? '');
+    setLocationVal(input.location ?? '');
+    setUrl(input.url ?? '');
+    setDraft(input);
+  }, []);
 
-    const app = buildCaptureApplication(input, jobs, activeResume.name);
+  const close = useCallback(() => setDraft(null), []);
+
+  const confirm = useCallback((stage: 'Discovery' | 'Applied') => {
+    const { state, activeResume, addCapturedApplication, notify } = latest.current.store;
+    const input: CaptureInput = { role, company, location: locationVal, url, origin: draft?.origin ?? 'share' };
+    const app = buildCaptureApplication(input, latest.current.store.jobs, activeResume.name);
     const existing = findDuplicateApplication(state.pipeline, app);
     if (existing) {
-      if (existing.stage === 'Discovery' && !existing.closed) {
-        updateApplication(existing.id, {
-          stage: 'Applied',
-          nextStep: 'Wait for recruiter reply',
-          ...(app.jobUrl && !existing.jobUrl ? { jobUrl: app.jobUrl } : {}),
-        });
-        if (app.jobId && !state.savedJobIds.includes(app.jobId)) toggleSaved(app.jobId);
-        notify(`${existing.role} at ${existing.company} moved to Applied`);
-      } else {
-        notify(`${existing.role} at ${existing.company} is already in your pipeline`);
-      }
+      notify(`${existing.role} at ${existing.company} is already in your pipeline`);
+      close();
       navigate('/pipeline');
       return;
     }
-
-    addApplication(app);
-    if (app.jobId && !state.savedJobIds.includes(app.jobId)) toggleSaved(app.jobId);
-    notify(`Saved ${app.role} at ${app.company} as Applied`);
+    setSaving(true);
+    addCapturedApplication({ role, company, location: locationVal, url, source: input.origin === 'extension' ? 'Extension' : 'Share' }, stage);
+    notify(`Saved ${role || 'role'} at ${company || 'company'} as ${stage === 'Applied' ? 'Applied' : 'Saved for later'}`);
+    setSaving(false);
+    close();
     navigate('/pipeline');
-  }, []);
+  }, [role, company, locationVal, url, draft, close, navigate]);
 
   useEffect(() => {
     const input = parseCaptureFromSearch(location.search);
     if (!input) return;
-    handleCapture(input);
-  }, [location.search, handleCapture]);
+    openSheet(input);
+  }, [location.search, openSheet]);
 
   useEffect(() => {
-    return initShareTarget((text) => {
-      const input = parseSharedText(text);
-      if (input) {
-        handleCapture(input);
-      } else {
-        latest.current.store.notify('Could not read the shared job link');
-      }
-    });
-  }, [handleCapture]);
+    // initShareTarget returns cleanup
+    let cleanup: (() => void) | undefined;
+    try {
+      // dynamic import to avoid SSR
+      import('../lib/shareTarget').then((m) => {
+        cleanup = m.initShareTarget((text) => {
+          const input = parseSharedText(text);
+          if (input) openSheet(input);
+          else latest.current.store.notify('Could not read the shared job link');
+        });
+      });
+    } catch { /* noop */ }
+    return () => { if (cleanup) cleanup(); };
+  }, [openSheet]);
 
-  return null;
+  if (!draft) return null;
+
+  return (
+    <div className="mobile-menu" onClick={close} role="presentation" style={{ zIndex: 1000 }}>
+      <div className="mobile-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520, margin: '0 auto' }}>
+        <div className="row between" style={{ padding: '0 4px 8px' }}>
+          <strong>Save to AiVance</strong>
+          <button className="icon-btn" aria-label="Close" onClick={close}><span className="ms">close</span></button>
+        </div>
+        <div className="form-grid" style={{ gap: 10 }}>
+          <label>
+            <span className="field-label">Role</span>
+            <input className="field" value={role} onChange={(e) => setRole(e.target.value)} />
+          </label>
+          <label>
+            <span className="field-label">Company</span>
+            <input className="field" value={company} onChange={(e) => setCompany(e.target.value)} />
+          </label>
+          <label>
+            <span className="field-label">Location</span>
+            <input className="field" value={locationVal} onChange={(e) => setLocationVal(e.target.value)} />
+          </label>
+          <label>
+            <span className="field-label">Link</span>
+            <input className="field" value={url} onChange={(e) => setUrl(e.target.value)} />
+          </label>
+        </div>
+        <div className="row" style={{ gap: 8, marginTop: 14 }}>
+          <button className="btn btn-outline" onClick={() => confirm('Discovery')} disabled={saving}>Save for Later</button>
+          <button className="btn btn-primary" onClick={() => confirm('Applied')} disabled={saving}>Mark Applied</button>
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -14,9 +14,7 @@ export function LogoMark({ size = 32 }: { size?: number }) {
 export function Brand({ sub = 'Career OS', size = 32 }: { sub?: string; size?: number }) {
   return (
     <div className="row" style={{ gap: 10 }}>
-      <span style={{ color: '#F4F7F6' }}>
-        <LogoMark size={size} />
-      </span>
+      <LogoMark size={size} />
       <div>
         <div className="brand-name">
           <span className="ai">Ai</span>Vance

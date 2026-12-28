@@ -200,7 +200,7 @@ export default function Resume() {
                 <span className="small strong">Live reactive</span>
               </div>
               <select className="field mt-12" value={job.id} onChange={(e) => selectJob(e.target.value)} aria-label="Target job">
-                {jobs.map((j) => <option key={j.id} value={j.id} style={{ background: '#1a1a40' }}>{j.title} — {j.company}</option>)}
+                {jobs.map((j) => <option key={j.id} value={j.id}>{j.title} — {j.company}</option>)}
               </select>
               <textarea
                 className="field mt-12"

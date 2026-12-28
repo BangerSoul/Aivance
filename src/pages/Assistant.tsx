@@ -105,7 +105,7 @@ Roadmap (${track.label}): ${track.milestones.map((m) => `${m.title}${state.roadm
       <section className="card flush">
         <div className="row between wrap" style={{ padding: '16px 20px 12px', borderBottom: '1px solid var(--line)' }}>
           <div className="row" style={{ gap: 10 }}>
-            <span style={{ color: '#111317' }}><Brand sub="" size={22} /></span>
+            <Brand sub="" size={22} />
             <span className="strong">Career Assistant</span>
           </div>
           <span className="small muted">Wired to your resume, pipeline and target roles</span>
@@ -115,7 +115,7 @@ Roadmap (${track.label}): ${track.milestones.map((m) => `${m.title}${state.roadm
           {state.chat.map((m) => (
             <div key={m.id} className={`bubble ${m.role}`}>
               {m.role === 'assistant' ? (
-                <div className="who"><span style={{ color: '#111317' }}><Brand sub="" size={13} /></span> Just now</div>
+                <div className="who"><Brand sub="" size={13} /> Just now</div>
               ) : null}
               {m.content}
               {m.note ? <div className="note">{m.note}</div> : null}

@@ -33,7 +33,7 @@ const FOOT_NAV: NavDef[] = [
 
 
 export default function Layout() {
-  const { state, updateSettings, toast, notify, jobs, syncStatus, upgradeModalOpen, setUpgradeModalOpen } = useStore();
+  const { state, updateSettings, toast, notify, syncStatus, upgradeModalOpen, setUpgradeModalOpen } = useStore();
   const brandSub = isNativeApp()
     ? (IS_FOSS ? 'Career • Android FOSS' : 'Career • Android')
     : (IS_FOSS ? 'Career • FOSS' : 'Career Companion');
@@ -124,16 +124,6 @@ export default function Layout() {
               <span className={`chip sm hide-mobile ${syncStatus === 'error' ? 'warn' : syncStatus === 'synced' ? 'emerald' : 'outline'}`}>
                 {syncLabel[syncStatus]}
               </span>
-            ) : null}
-            {path === '/' ? (
-              <>
-                <Link to="/jobs" className="btn btn-outline btn-sm hide-mobile">
-                  <span className="ms">search</span> {jobs.length ? `Browse ${jobs.length} Live Roles` : 'Browse Live Roles'}
-                </Link>
-                <Link to="/resume" className="btn btn-primary btn-sm hide-mobile">
-                  <span className="ms">auto_fix_high</span> Optimize Resume
-                </Link>
-              </>
             ) : null}
             <div className="row hide-mobile" style={{ gap: 6 }}>
               <label className="chip outline" style={{ cursor: 'pointer', gap: 4 }} aria-label="Language">

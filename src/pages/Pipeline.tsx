@@ -132,7 +132,7 @@ export default function Pipeline() {
           </div>
           <div className="stack-sm mt-12">
             {reminders.map(({ application, daysWaiting, daysOverdue, dueAt }) => (
-              <div key={application.id} className="card tight" style={{ background: 'var(--surface)' }}>
+              <div key={application.id} className="card tight reminder-item">
                 <div className="row between wrap" style={{ gap: 8 }}>
                   <div>
                     <div className="strong">{application.role}</div>
@@ -176,14 +176,14 @@ export default function Pipeline() {
             const rate = prev > 0 ? Math.round((count / prev) * 100) : 0;
             const width = pipeline.length > 0 ? Math.max(8, Math.round((count / pipeline.length) * 100)) : 8;
             return (
-              <div key={stage} className="funnel-row" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-                <span className="small strong" style={{ width: 110 }}>{stage}</span>
-                <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, height: 24, overflow: 'hidden' }}>
-                  <div style={{ width: `${width}%`, height: '100%', background: 'var(--emerald)', borderRadius: 8, display: 'flex', alignItems: 'center', paddingLeft: 8 }}>
-                    <span className="tiny strong" style={{ color: 'var(--on-emerald)' }}>{count}</span>
+              <div key={stage} className="funnel-row">
+                <span className="small strong funnel-stage">{stage}</span>
+                <div className="funnel-track">
+                  <div className="funnel-fill" style={{ width: `${width}%` }}>
+                    <span className="tiny strong funnel-count">{count}</span>
                   </div>
                 </div>
-                {i > 0 ? <span className="tiny muted" style={{ width: 60, textAlign: 'right' }}>{rate}% conv.</span> : <span style={{ width: 60 }} />}
+                {i > 0 ? <span className="tiny muted funnel-rate">{rate}% conv.</span> : <span className="funnel-rate" />}
               </div>
             );
           })}

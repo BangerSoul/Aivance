@@ -180,7 +180,7 @@ export default function Pipeline() {
                 <span className="small strong" style={{ width: 110 }}>{stage}</span>
                 <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, height: 24, overflow: 'hidden' }}>
                   <div style={{ width: `${width}%`, height: '100%', background: 'var(--emerald)', borderRadius: 8, display: 'flex', alignItems: 'center', paddingLeft: 8 }}>
-                    <span className="tiny strong" style={{ color: '#fff' }}>{count}</span>
+                    <span className="tiny strong" style={{ color: 'var(--on-emerald)' }}>{count}</span>
                   </div>
                 </div>
                 {i > 0 ? <span className="tiny muted" style={{ width: 60, textAlign: 'right' }}>{rate}% conv.</span> : <span style={{ width: 60 }} />}

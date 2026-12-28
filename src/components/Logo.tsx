@@ -7,6 +7,7 @@ export function LogoMark({ size = 32 }: { size?: number }) {
       <path d="M28.6 5.5h5.2L21.4 34h-4.6L28.6 5.5Z" fill="currentColor" />
       <path d="M3.2 7.6h5.4l1.8 4.7-4 2.4-3.2-7.1Z" fill="#FF4D1C" />
       <path d="M27.6 22.6h5.8l1.8 4.9-6.2 2.1-1.4-7Z" fill="#FF4D1C" />
+      <rect x="27.2" y="29" width="3.4" height="3.4" rx="1" fill="#60DFAC" />
     </svg>
   );
 }

@@ -57,6 +57,16 @@ export default function Home() {
   };
 
   const kFinishedCount = track.milestones.filter((m) => roadmapDone.includes(m.id)).length;
+  const activityTotal = appliedCount + savedCount + roadmapDone.length + state.interviewLog.length;
+  const donutC = 2 * Math.PI * 35;
+  const donutSegments = [
+    { key: 'career', value: Math.max(0, careerScore), color: 'var(--emerald)' },
+    { key: 'ats', value: Math.max(0, atsScore), color: 'var(--peri)' },
+    { key: 'applied', value: Math.max(0, appliedCount), color: 'var(--donut-mint)' },
+    { key: 'saved', value: Math.max(0, savedCount), color: 'var(--warning)' },
+  ];
+  const donutTotal = donutSegments.reduce((sum, s) => sum + s.value, 0);
+  let donutOffset = 0;
 
   return (
     <div className="stack-lg">
@@ -65,7 +75,7 @@ export default function Home() {
           <div className="hero-main">
             <div className="grow">
               <span className="tag mint">CAREER SCORE</span>
-              <h2>{profile.targetRole.replace(/ Engineer| Developer/, '')} Readiness</h2>
+              <h2>{profile.targetRole || 'Career'} Readiness</h2>
               <p>{profile.skills.slice(0, 2).join(' & ') || 'Your skills'} base. One targeted ATS tweak unlocks higher-tier matches across {country.name} &amp; Remote.</p>
             </div>
             <Ring value={careerScore} size={104} />
@@ -101,16 +111,42 @@ export default function Home() {
               <span className="tag teal">THIS WEEK</span>
             </div>
             <div className="row mt-12" style={{ gap: 16 }}>
-              <div className="donut">
-                <div>
-                  <b>{appliedCount + savedCount + roadmapDone.length + state.interviewLog.length}</b>
+              <div
+                className="donut-wrap"
+                role="img"
+                aria-label={`Activity breakdown: ${activityTotal} total. Career Score ${careerScore}, ATS Score ${atsScore}, Applied ${appliedCount}, Saved ${savedCount}.`}
+              >
+                <svg className="donut-svg" viewBox="0 0 86 86" aria-hidden="true">
+                  <circle cx="43" cy="43" r="35" fill="none" stroke="var(--bar-track)" strokeWidth="9" />
+                  {donutTotal > 0 ? donutSegments.map((seg) => {
+                    const len = (seg.value / donutTotal) * donutC;
+                    const dashOffset = -donutOffset;
+                    donutOffset += len;
+                    if (seg.value <= 0) return null;
+                    return (
+                      <circle
+                        key={seg.key}
+                        cx="43"
+                        cy="43"
+                        r="35"
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth="9"
+                        strokeDasharray={`${len} ${donutC}`}
+                        strokeDashoffset={dashOffset}
+                      />
+                    );
+                  }) : null}
+                </svg>
+                <div className="donut-center">
+                  <b>{activityTotal}</b>
                   <small>Activity</small>
                 </div>
               </div>
               <div className="grow">
                 <div className="signal-row"><span className="dot" /> Career Score <span className="mono">{careerScore}</span></div>
                 <div className="signal-row"><span className="dot peri" /> ATS Score <span className="mono">{atsScore}</span></div>
-                <div className="signal-row"><span className="dot mint" /> Applied <span className="mono">{appliedCount}</span></div>
+                <div className="signal-row"><span className="dot" style={{ background: 'var(--donut-mint)' }} /> Applied <span className="mono">{appliedCount}</span></div>
                 <div className="signal-row"><span className="dot warn" /> Saved Jobs <span className="mono">{savedCount}</span></div>
               </div>
             </div>
@@ -253,40 +289,40 @@ export default function Home() {
             <span className="small muted">Recent</span>
           </div>
           {targetJob ? (
-            <div className="timeline-row clickable" onClick={() => navigate(`/jobs/${targetJob.id}`)}>
+            <Link className="timeline-row clickable" to={`/jobs/${targetJob.id}`}>
               <span className="timeline-icon teal"><span className="ms">work</span></span>
               <div className="grow">
                 <div className="title break">{targetJob.title} • {targetJob.company}</div>
                 <div className="sub">{atsScore}% ATS match • {daysAgo(targetJob.postedAt)}d ago • {targetJob.source}</div>
               </div>
               <span className="tag mint">Resume</span>
-            </div>
+            </Link>
           ) : (
-            <div className="timeline-row clickable" onClick={() => navigate('/jobs')}>
+            <Link className="timeline-row clickable" to="/jobs">
               <span className="timeline-icon teal"><span className="ms">work</span></span>
               <div className="grow">
                 <div className="title">Live roles not loaded yet</div>
                 <div className="sub">{jobsLoading ? 'Syncing job sources…' : 'Open Jobs to refresh live roles'}</div>
               </div>
               <span className="tag mint">Jobs</span>
-            </div>
+            </Link>
           )}
-          <div className="timeline-row clickable" onClick={() => navigate('/cover-letter')}>
+          <Link className="timeline-row clickable" to="/cover-letter">
             <span className="timeline-icon peri"><span className="ms">edit_document</span></span>
             <div className="grow">
               <div className="title">Cover letter draft ready</div>
               <div className="sub">{targetJob ? `${targetJob.company} • Needs final review` : 'Pick a live role to tailor a draft'}</div>
             </div>
             <span className="tag peri">Review</span>
-          </div>
-          <div className="timeline-row clickable" onClick={() => navigate('/interview')}>
+          </Link>
+          <Link className="timeline-row clickable" to="/interview">
             <span className="timeline-icon emerald"><span className="ms">record_voice_over</span></span>
             <div className="grow">
-              <div className="title">Tech screen prep: {pipeline.find((p) => p.stage === 'Interview')?.company ?? targetJob?.company ?? 'Interview Coach'}</div>
+              <div className="title">Interview prep: {pipeline.find((p) => p.stage === 'Interview')?.company ?? targetJob?.company ?? 'Interview Coach'}</div>
               <div className="sub">Due tomorrow • {state.interviewLog.length ? `${state.interviewLog.length} mocks logged` : '2 prompts left'}</div>
             </div>
             <span className="tag emerald">Practice</span>
-          </div>
+          </Link>
         </section>
       </div>
 
